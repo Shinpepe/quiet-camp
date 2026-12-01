@@ -66,7 +66,7 @@ export const ITEMS = {
 /* 동물 (animals.js) — 바라보기만. 다가가면 달아나고, 멀리서 사진(P)을 찍으면 기록된다
    bg: 나오는 장소 · hours: 나오는 시각 [[시작, 끝], …](시. 24 를 넘으면 다음 날 새벽까지) · max: 한꺼번에 몇 마리(오리는 한 가족)
    every: 나올지 살피는 간격 [최소, 최대](초) · alert: 이 거리 안에 사람이 오면 멈춰 바라본다 · flee: 이 거리 안이면 달아난다 (m)
-   photo: 사진 판정 반지름(m) — 화면 높이 대비 ANIMAL.minShot 이상으로 잡혀야 기록된다 */
+   photo: 사진 판정 반지름(m) — 프레임 높이 대비 ANIMAL.minShot 이상으로 잡혀야 기록된다 */
 export const ANIMALS = {
   duck:     { name: '흰뺨검둥오리 가족', bg: 'lake',  hours: [[6, 18]],           max: 1, every: [50, 120],  alert: 13,  flee: 8,   photo: 0.35 },
   squirrel: { name: '다람쥐',           bg: 'lake',  hours: [[7, 18]],           max: 2, every: [25, 70],   alert: 7,   flee: 4,   photo: 0.16 },
@@ -347,3 +347,8 @@ export const ROAD = {
     snow:  { base: 0xdde3ec, rut: 0xa6b2c4, mid: 0xf2f5fa, midK: 0.8 },
   },
 };
+
+/* 카메라 (photo.js)
+   zoom: 최대 배율 · wheel: 휠 한 칸(deltaY 100)에 약 1.2배 · step: +/− 한 번에 곱하는 배율
+   ease: 줌이 따라가는 빠르기 · scan: 프레임 안 동물을 살피는 간격(초) · cool: 연속 촬영 간격(초) */
+export const PHOTO = { zoom: 5, wheel: 0.0018, step: 1.25, ease: 9, scan: 0.15, cool: 0.45 };

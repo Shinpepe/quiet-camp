@@ -22,6 +22,7 @@ const _f = new THREE.Vector3(), _h = new THREE.Vector3(), _p = new THREE.Vector3
 
 function allowed() {
   if (!ctx.running) return false;
+  if (ctx.photoMode) return false;
   const m = state.mode;
   if (m === 'chop' || m === 'shoot' || m === 'sleep' || fishActive()) return false;
   if ((m === 'seated' || m === 'memo') && FIRST_SEATS[seatKind(state.seat)]) return false;

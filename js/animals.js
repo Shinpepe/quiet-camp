@@ -23,7 +23,7 @@ import { dreamOn } from './dream.js';
      모두 calmAfter 초 넘게 가만히 있으면 동물이 그 사람 근처로 다가온다. alert 중에 사람이 가만히 있으면 익숙해진다(trust).
    땅: 앞발·뒷발·좌우 밑의 지형 높이로 몸 높이·앞뒤·좌우 기울기를 맞추고, 디딤발은 다리 IK 로 지면에 붙인다.
      그래도 땅에 묻히는 점(엉덩이·발뒤꿈치·배딱지·게 다리 끝)이 있으면 몸 전체를 그만큼 띄운다. 카메라에서 ANIMAL.ik m 안에서만.
-   사진(animalPhoto): 화면 안에 충분히 크게 잡히고 나무 줄기에 가리지 않은 종을 records.animals 에 남긴다.
+   사진(animalPhoto): 프레임 안에 충분히 크게 잡히고 나무 줄기에 가리지 않은 종을 records.animals 에 남긴다.
    멀티: 방장(1인 포함)이 생각하고, 친구는 받은 위치·방향·상태를 320ms 늦춰 보간한다. 자세·IK·소리는 각자 그린다.
    그림자: 동물은 그림자맵에 그리지 않고(0.1초마다 갱신되어 끊겨 보인다) 땅에 붙는 바닥 얼룩을 따로 둔다 */
 
@@ -951,7 +951,7 @@ export function updateAnimals(dt) {
   if (A.list.some(a => a.dead)) A.list = A.list.filter(a => { if (a.dead) drop(a); return !a.dead; });
 }
 
-/* ── 사진 (game.js takePhoto, 찍는 카메라 그대로 — 3인칭이면 뒤로 뺀 카메라) ──
+/* ── 사진 (photo.js photoShutter, 찍는 카메라 그대로 — 3인칭이면 뒤로 뺀 카메라) ──
    화면 안 · 충분히 크게 · 나무 줄기에 가리지 않은 종을 남기고, 소식에 덧붙일 글을 돌려준다 (없으면 '') */
 const _v = new THREE.Vector3();
 function behindTree(c, a) {
@@ -963,18 +963,24 @@ function behindTree(c, a) {
   }
   return false;
 }
-export function animalPhoto(cam) {
-  if (!A.on || !A.list.length) return '';
-  const tanH = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), got = new Set();
+/* 사진에 잡히는 종 (기록은 남기지 않는다 — 뷰파인더의 초점 표시용).
+   rect = 프레임의 NDC [왼쪽, 아래, 오른쪽, 위] (없으면 화면 거의 전체). 크기는 프레임 높이에 대해 잰다 */
+export function animalsInView(cam, rect) {
+  const got = new Set(); if (!A.on || !A.list.length) return got;
+  const r = rect || [-0.92, -0.92, 0.92, 0.92], fh = (r[3] - r[1]) / 2, tanH = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
   for (const a of A.list) {
     if (got.has(a.key) || (a.key === 'crab' && a.st === 'act' && a.t > 0.6) || a.R.position.y < WATER_Y - 0.4) continue;
     _v.set(a.x, a.R.position.y + a.S.cy * a.R.scale.y, a.z);
     const d = _v.distanceTo(cam.position); if (d < 0.5) continue;
-    if (a.C.photo / (d * tanH) < ANIMAL.minShot || behindTree(cam.position, a)) continue;
-    _v.project(cam); if (_v.z > 1 || Math.abs(_v.x) > 0.92 || Math.abs(_v.y) > 0.92) continue;
+    if (a.C.photo / (d * tanH * fh) < ANIMAL.minShot || behindTree(cam.position, a)) continue;
+    _v.project(cam); if (_v.z > 1 || _v.x < r[0] || _v.x > r[2] || _v.y < r[1] || _v.y > r[3]) continue;
     got.add(a.key);
   }
-  if (!got.size) return '';
+  return got;
+}
+/* 찍었을 때: 잡힌 종을 records.animals 에 남기고 소식에 덧붙일 글을 돌려준다 (없으면 '') */
+export function animalPhoto(cam, rect) {
+  const got = animalsInView(cam, rect); if (!got.size) return '';
   const firsts = [], names = [];
   got.forEach(k => {
     const r = records.animals[k], n = ANIMALS[k].name;
@@ -985,7 +991,6 @@ export function animalPhoto(cam) {
   saveSettings();
   return firsts.length ? `${josa(firsts.join(', '), '을', '를')} 처음 사진에 담았다` : `${josa(names.join(', '), '을', '를')} 사진에 담았다`;
 }
-
 /* ── 멀티 (net.js) ── 방장: [id, 종 번호, x, z, 방향, 상태 번호]. 동물이 없으면 빈 목록을 한 번만 보낸다 */
 export function animalPack() {
   if (!A.on || session.mode !== 'host' || !ctx.running) return null;

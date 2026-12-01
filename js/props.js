@@ -975,6 +975,7 @@ export class Particles {
     for (let i = 0; i < n; i++) this.pos[i * 3 + 1] = -999;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     this.mesh = new THREE.Points(g, new THREE.PointsMaterial(Object.assign({ map: softTex, size: 0.06, transparent: true, opacity: 0.35, depthWrite: false }, opt))); this.mesh.frustumCulled = false;
+    this.size0 = this.mesh.material.size;
   }
   spawn(p, v, spread, life, vs) {
     const i = this.i; this.i = (i + 1) % this.n; vs = vs || 0.08;
@@ -988,6 +989,7 @@ export class Particles {
       else this.pos[i * 3 + 1] = -999;
     }
     this.mesh.geometry.attributes.position.needsUpdate = true;
+    this.mesh.material.size = this.size0 * (ctx.zoom || 1);
   }
 }
 
@@ -1037,7 +1039,7 @@ export class Smoke {
       } else if (P[i * 3 + 1] > -900) { P[i * 3 + 1] = -999; this.age[i] = 1; }
     }
     const at = this.mesh.geometry.attributes; at.position.needsUpdate = at.aAge.needsUpdate = at.aSize.needsUpdate = at.aRot.needsUpdate = at.aOp.needsUpdate = true;
-    if (ctx.renderer) this.mesh.material.uniforms.uPx.value = ctx.renderer.domElement.height * 0.5;
+    if (ctx.renderer) this.mesh.material.uniforms.uPx.value = ctx.renderer.domElement.height * 0.5 * (ctx.zoom || 1);
   }
 }
 

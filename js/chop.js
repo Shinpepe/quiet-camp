@@ -433,5 +433,10 @@ export function chopCamera(camera, dt, settled) {
     camera.rotation.x += C.kick + amp * 0.02 * nz(t, 3);
     camera.rotation.z += amp * 0.03 * nz(t, 4);
   }
-  if (ctx.baseFov) { const f = ctx.baseFov + C.fov; if (Math.abs(camera.fov - f) > 1e-3) { camera.fov = f; camera.updateProjectionMatrix(); } }
+  /* 시야 = 기준 + 장작 패기 펀치, 카메라 줌(ctx.zoom)은 tan 으로 나눈다 */
+  if (ctx.baseFov) {
+    const b = ctx.baseFov + C.fov, z = ctx.zoom || 1;
+    const f = z === 1 ? b : THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(b) / 2) / z));
+    if (Math.abs(camera.fov - f) > 1e-3) { camera.fov = f; camera.updateProjectionMatrix(); }
+  }
 }

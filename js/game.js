@@ -18,10 +18,11 @@ import { snowRolling, snowSpeed, rollBlocked, snowStartable, startSnowball, roll
 import { onMat, resetBeach, beachHooks } from './beach.js';
 import { dreamOn, dreamGuide, dreamHint, dreamCenter, pickDream, startDream, beginShoot, dreamShoot, endDream, resetDream, takeNightmare } from './dream.js';
 import { onRoad, roadYaw } from './road.js';
-import { toggleView, beginView, endView } from './view.js';
+import { toggleView } from './view.js';
 import { netStart, netLobby, netRoom, netWorld, netProfile, netNotice, netStartSeat, roomNoteText, netBegin, netShare, netFx, netSeatTaken, netEnter, netHostLive, netSleepCount } from './net.js';
 import { pokerKey, pokerKeyUp, pokerWheel, pokerCancel, pokerHooks, pokerReset, pokerUpLabel, pokerEarn } from './poker.js';
-import { resetAnimals, animalPhoto } from './animals.js';
+import { resetAnimals } from './animals.js';
+import { enterPhoto, exitPhoto, photoOn, photoShutter, photoWheel, photoZoom, photoZoomStep, photoHooks } from './photo.js';
 
 /* ── 조작 원칙: E 는 바라보는 것, 클릭은 손에 든 것. 앉아서 아무것도 안 보면 E = 일어나기.
    장작 패기·낚시 중에는 클릭(스페이스)이 타이밍 입력이 된다.
@@ -128,6 +129,8 @@ export function bindInput() {
   snowHooks.fx = (op, p) => netFx('snow', Object.assign({ op }, p));
   journalHooks.close = closeJournal;
   memoHooks.close = closeMemo;
+  /* 카메라를 든 동안 손에 든 것은 숨긴다 (렌즈 앞을 가리지 않게) */
+  photoHooks.changed = on => { ctx.hand.visible = !on && state.mode !== 'chop'; anim.holding = false; anim.lastTargetId = undefined; updateHUD(); };
   /* 첫 입력에서 오디오를 켠다. 터치는 손을 뗄 때(pointerup)부터 소리를 켤 수 있어 둘 다 듣는다.
      모바일은 전화·앱 전환으로 오디오가 멈출 수 있어, 손을 댈 때마다 다시 깨운다 (켜져 있으면 아무 일도 없다).
      메뉴 배경음은 처음 한 번만 시작한다. 씬이 아직 없으면 main.js 의 빌드 완료 콜백이 시작한다 */
@@ -141,12 +144,19 @@ export function bindInput() {
     /* Enter 의 기본 동작(포커스된 버튼의 click)을 막아 두 번 실행되지 않게 한다 */
     if (!ctx.running) { if (e.code === 'Enter' && !$('#menu').classList.contains('hidden')) { e.preventDefault(); pressGo(); } return; }
     if (ctx.paused) { if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); resume(); } return; }
+    /* 카메라를 든 동안: P 넣기 · +/− 확대. 그 밖의 키(E·숫자·홀덤)는 쉰다 (걷기 키는 위의 keys 로 그대로) */
+    if (photoOn()) {
+      if (e.code === 'KeyP') exitPhoto();
+      else if (e.code === 'Equal' || e.code === 'NumpadAdd') photoZoomStep(1);
+      else if (e.code === 'Minus' || e.code === 'NumpadSubtract') photoZoomStep(-1);
+      return;
+    }
     if (e.code === 'Space' && timingMode()) { e.preventDefault(); timingPress(); return; }
     if (e.code === 'Escape' && inModal()) { closeModal(); return; }
     /* 홀덤 자리: F·C·R·H·1~4·↑↓·Backspace, Space 누르고 있기 = 들춰 보기 */
     if (pokerKey(e.code)) { e.preventDefault(); return; }
     if (e.code === 'KeyE') interact();
-    if (e.code === 'KeyP') takePhoto();
+    if (e.code === 'KeyP') togglePhoto();
     if (e.code === 'KeyV') toggleView();
     if (state.mode === 'trunk' && /^Digit[1-9]$/.test(e.code)) trunkKey(+e.code[5]);
   });
@@ -157,9 +167,15 @@ export function bindInput() {
   /* 모바일: 앱을 내리거나 화면이 꺼지면 일시정지 (PC 는 포인터 잠금이 풀리며 이미 멈춘다) */
   document.addEventListener('visibilitychange', () => { if (document.hidden && ctx.running && isTouch && !ctx.paused && !inModal() && state.mode !== 'sleep') showPause(); });
   canvas().addEventListener('click', () => { if (ctx.running && !isTouch && !locked()) canvas().requestPointerLock(); });
-  addEventListener('mousedown', e => { if (e.button === 2 && ctx.running && pokerCancel()) return; if (e.button !== 0 || !ctx.running || isTouch || !locked()) return; useItem(); });
-  /* 홀덤 레이즈 금액 */
-  addEventListener('wheel', e => { if (ctx.running && pokerWheel(e.deltaY)) e.preventDefault(); }, { passive: false });
+  addEventListener('mousedown', e => {
+    if (e.button === 2 && ctx.running && photoOn()) { exitPhoto(); return; }
+    if (e.button === 2 && ctx.running && pokerCancel()) return;
+    if (e.button !== 0 || !ctx.running || isTouch || !locked()) return;
+    if (photoOn()) { photoShutter(); return; }
+    useItem();
+  });
+  /* 카메라 확대 · 홀덤 레이즈 금액 */
+  addEventListener('wheel', e => { if (!ctx.running) return; if (photoWheel(e.deltaY) || pokerWheel(e.deltaY)) e.preventDefault(); }, { passive: false });
   addEventListener('mouseup', e => { if (e.button === 0) endSip(); });
   canvas().addEventListener('touchstart', e => { for (const t of e.changedTouches) { if (t.clientX < innerWidth * 0.42 && !tMove) { tMove = { id: t.identifier, sx: t.clientX, sy: t.clientY, dx: 0, dy: 0 }; if (ctx.running) showJoy(t.clientX, t.clientY); } else if (!tLook) tLook = { id: t.identifier, lx: t.clientX, ly: t.clientY }; } }, { passive: true });
   canvas().addEventListener('touchmove', e => { for (const t of e.changedTouches) { if (tMove && t.identifier === tMove.id) { tMove.dx = clamp((t.clientX - tMove.sx) / 60, -1, 1); tMove.dy = clamp((t.clientY - tMove.sy) / 60, -1, 1); moveJoy(tMove.dx, tMove.dy); } if (tLook && t.identifier === tLook.id) { look(t.clientX - tLook.lx, t.clientY - tLook.ly, 0.005 * settings.sens); tLook.lx = t.clientX; tLook.ly = t.clientY; } } }, { passive: true });
@@ -175,7 +191,9 @@ export function bindInput() {
   $('#viewbtn').onclick = toggleView;
   /* 메뉴로 나가기 (정리는 exitGame). 친구는 캠핑장을 나가 홈으로, 방장은 메뉴로 가면서 친구들도 대기실로 데려간다 */
   $('#toMenu').onclick = () => { exitGame(); if (session.mode === 'guest') showHome('multi'); else { openMenu(); netLobby(); } };
-  $('#photoBtn').onclick = () => { hidePause(); setTimeout(takePhoto, 50); lock(); };
+  $('#photoBtn').onclick = () => { hidePause(); lock(); setTimeout(togglePhoto, 50); };
+  $('#camBtn').style.display = isTouch ? '' : 'none';
+  $('#camBtn').onclick = togglePhoto;
   /* 길게 누르기: 포인터를 버튼에 붙잡아 두어 손가락이 살짝 움직여도 놓치지 않는다.
      옆 버튼(mSip)은 누르는 순간 동작하고, 그 결과 숨으면 행동 버튼(mAct)이 그 자리로 밀려온다.
      손을 뗄 때 브라우저가 보내는 click 이 행동 버튼에 떨어지지 않게, 옆 버튼을 누르거나 뗀 뒤 0.5초 동안은 행동 버튼 클릭을 무시한다
@@ -244,6 +262,7 @@ export function bindInput() {
 /* 시선. 장작을 패는 동안에는 그루터기 주변으로, 낚시하는 동안에는 물 쪽 180° · 아래 약 20° 까지만, 돗자리에 누우면 바다 쪽으로,
    꿈속에서 총을 든 동안에는 길이 뻗어 나가는 쪽 하늘로만 */
 function look(dx, dy, s) {
+  s /= photoZoom();
   player.yaw -= dx * s; player.pitch = clamp(player.pitch - dy * s, -1.3, 1.3);
   if (state.mode === 'chop' && cam.t >= 1) {
     const cy = chopYaw();
@@ -360,6 +379,7 @@ const LAMP = { lantern: { flag: 'lanternLit', name: '랜턴' }, tentLamp: { flag
 export function toggleLamp(k) { const L = LAMP[k]; ctx.W[L.flag] = !ctx.W[L.flag]; sfx(k === 'dome' ? 'ui' : ctx.W[L.flag] ? 'lampOn' : 'lampOff'); showToast(josa(L.name, '을', '를') + (ctx.W[L.flag] ? ' 켰다' : ' 껐다')); netShare(k); }
 
 export function interact() {
+  if (photoOn()) return;
   if (cam.t < 1 || ctx.paused || state.mode === 'sleep') return;
   if (state.mode === 'trunk') { closeTrunk(); return; }
   if (state.mode === 'journal') { closeJournal(); return; }
@@ -376,6 +396,16 @@ export function interact() {
     else if (state.mode === 'seated') { if (seatKind(state.seat) === 'bed') leaveBag(); else standUp(); }
   }
   updateHUD(); anim.lastTargetId = undefined;
+}
+
+/* 카메라 꺼내기·넣기 (P · 모바일 카메라 버튼 · 일시정지 창의 사진 찍기) */
+function togglePhoto() {
+  if (photoOn()) { exitPhoto(); return; }
+  if (!ctx.running || ctx.paused || cam.t < 1 || inModal()) return;
+  const m = state.mode;
+  if ((m !== 'walk' && m !== 'seated') || fishActive() || snowRolling() || seatKind(state.seat) === 'poker') { showToast('지금은 카메라를 꺼낼 수 없다'); return; }
+  if (ctx.W.item && ctx.W.item.userData.lit) { showToast('스파클라를 먼저 땅에 꽂자'); return; }
+  enterPhoto();
 }
 
 /* ── 장작 패기: 지금 서 있는 쪽에서 그루터기를 바라보고 선다. 손에 든 것은 잠시 숨긴다 ── */
@@ -603,6 +633,7 @@ export function startSleep(wake) {
 }
 /* 잠자기 화면을 연다 (1인·멀티 공통) */
 function beginNight() {
+  exitPhoto(true);
   sleep.on = true; sleep.phase = 'in'; sleep.t = 0; state.mode = 'sleep'; anim.holding = false; anim.sipT = null; anim.mouth = false; anim.roast = false; anim.eatT = null;
   const f = $('#fade'); f.style.transition = 'opacity 1.6s'; f.style.opacity = 1;
   $('#prompt').classList.remove('on'); $('#cross').style.display = 'none'; $('#legend').style.display = 'none';
@@ -745,6 +776,7 @@ export function updatePrompt() {
   const p = $('#prompt'), cross = $('#cross');
   const off = () => { p.classList.remove('on'); cross.classList.remove('hot'); if (isTouch) setAct(null); };
   if (inModal() || state.mode === 'sleep') { off(); anim.lastTargetId = null; return; }
+  if (photoOn()) { off(); anim.lastTargetId = 'photo'; return; }
   /* 물고기와 씨름하거나 들어 올린 동안에는 E 가 막혀 있으므로 안내도(모바일은 버튼도) 숨긴다 */
   if (fishBusy()) { if (anim.lastTargetId !== 'fishBusy') { anim.lastTargetId = 'fishBusy'; off(); } return; }
   const chop = state.mode === 'chop', roll = snowRolling(), rl = roll ? rollLabel() : null, t = currentTarget();
@@ -767,6 +799,7 @@ export function updatePrompt() {
   if (parts.length) { p.innerHTML = parts.join('<span style="opacity:.5;margin:0 .6em">/</span>'); p.classList.add('on'); } else p.classList.remove('on');
 }
 function showPause() {
+  exitPhoto(true);
   if (!ctx.paused) sfx('uiOpen'); ctx.paused = true; anim.holding = false; gaugeHide(); $('#pause').classList.add('on'); $('#pauseSub').textContent = BG[state.bg].name + ' / ' + clockLabel(state.clock);
   $('#pause').classList.toggle('guest', session.mode === 'guest');
   $('#pauseRoom').style.display = session.mode === 'solo' ? 'none' : '';
@@ -776,45 +809,6 @@ function showPause() {
 }
 function hidePause() { if (ctx.paused) sfx('uiClose'); ctx.paused = false; $('#pause').classList.remove('on'); }
 
-/* ── 사진: 지금 화면에 장소·시각 캡션을 얹어 저장한다.
-   WebGL 버퍼는 표시 뒤 비워질 수 있어 같은 태스크 안에서 한 프레임을 다시 그리고 바로 복사한다.
-   모바일은 공유 시트를 먼저 시도하고, 안 되면 내려받기 ── */
-let shooting = false;
-function takePhoto() {
-  if (shooting || !ctx.running || ctx.paused || state.mode === 'sleep') return;
-  shooting = true;
-  const hud = $('#hud'); hud.classList.add('photo'); sfx('shutter');
-  const third = beginView(ctx.camera);
-  ctx.post.render();
-  /* 사진에 담긴 동물 (찍는 카메라 그대로 — 3인칭이면 뒤로 뺀 카메라) */
-  const note = animalPhoto(ctx.camera);
-  const src = canvas(), w = src.width, h = src.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d');
-  g.drawImage(src, 0, 0);
-  if (third) endView(ctx.camera);
-  const s = h / 1080, x0 = 48 * s, label = clockLabel(state.clock);
-  const grd = g.createLinearGradient(0, h - 190 * s, 0, h); grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = grd; g.fillRect(0, h - 190 * s, w, 190 * s);
-  g.textBaseline = 'alphabetic';
-  g.fillStyle = 'rgba(233,197,138,.95)'; g.font = `500 ${Math.round(13 * s)}px "Pretendard Variable", Pretendard, sans-serif`; try { g.letterSpacing = '0.35em'; } catch (_) {} g.fillText('QUIET CAMP', x0, h - 80 * s);
-  g.fillStyle = 'rgba(255,255,255,.92)'; g.font = `400 ${Math.round(27 * s)}px "Noto Serif KR", serif`; try { g.letterSpacing = '0.06em'; } catch (_) {} g.fillText(`${BG[state.bg].name} — ${label}`, x0, h - 44 * s);
-  const name = `quiet-camp-${state.bg}-${label.replace(':', '')}.png`;
-  setTimeout(() => hud.classList.remove('photo'), 180);
-  cv.toBlob(blob => { savePhoto(blob, name, note).finally(() => { shooting = false; }); }, 'image/png');
-}
-async function savePhoto(blob, name, note) {
-  const say = m => showToast(note ? `${m}. ${note}` : m);
-  if (!blob) { showToast('사진을 저장하지 못했다'); return; }
-  if (isTouch && navigator.canShare) {
-    const file = new File([blob], name, { type: 'image/png' });
-    if (navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'Quiet Camp' }); say('사진을 공유했다'); return; }
-      catch (e) { if (e && e.name === 'AbortError') { say('사진 공유를 취소했다'); return; } }
-    }
-  }
-  const url = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-  say('사진을 저장했다');
-}
 export function renderMenu() {
   const bl = $('#bgList'); bl.innerHTML = '';
   Object.values(BG).forEach(b => { const d = document.createElement('div'); d.className = 'opt' + (state.bg === b.key ? ' sel' : ''); d.innerHTML = `<div class="ic">${b.ic}</div><div class="nm">${b.name}</div>`; d.onclick = () => { if (state.bg === b.key) return; sfx('ui'); state.bg = b.key; saveSettings(); renderMenu(); previewRebuild(); netRoom(); }; bl.append(d); });
@@ -914,6 +908,7 @@ export function startGame(fromHost) {
    (자리가 'dock' 으로 남아 있으면 메뉴 프리뷰에서 밧줄 삐걱 소리가 난다). 맡겨 둔 물건도 버린다.
    장소 바꾸기·캠핑장 나가기, 그리고 방장이 메뉴로 갔을 때(net.js → toLobby) 쓴다 */
 export function exitGame() {
+  exitPhoto(true);
   startGen++; starting = false;
   hidePause(); ctx.running = false; if (document.pointerLockElement) document.exitPointerLock();
   endSleepUI(); sleep.wait = false; sleep.bed = 'bed'; resetDream(); state.mode = 'seated'; state.seat = 'car'; stashed = null; putBack(); clearPlanted(); resetChop(); resetFish(); clearSnowman(); resetAnimals(); hideAllFx();
