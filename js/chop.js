@@ -8,6 +8,7 @@ import { sfx, sfxAt } from './audio.js';
 import { makeAxe, AXE_EDGE } from './props.js';
 import { makeGauge, gaugeUpdate, gaugeJudge, gaugeShow, gaugeHide } from './gauge.js';
 import { camp } from './camp.js';
+import { onLife } from './life.js';
 
 /* ══ 장작 패기 ══
    타이밍 게이지: 성공 CHOP_GAUGE.hits 번이면 쪼개지고, 대성공은 한 번에 쪼개진다. 실패는 벌점 없이 튕기기만 한다.
@@ -440,3 +441,4 @@ export function chopCamera(camera, dt, settled) {
     if (Math.abs(camera.fov - f) > 1e-3) { camera.fov = f; camera.updateProjectionMatrix(); }
   }
 }
+onLife('reset', 'chop', resetChop);

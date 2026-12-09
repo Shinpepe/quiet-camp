@@ -10,6 +10,7 @@ import { showCard, hideCard } from './gauge.js';
 import { roadYaw } from './road.js';
 /* game.js 도 이 파일을 불러오지만, 서로 실행 중에만 부르므로 순환해도 괜찮다 (snowman.js 와 같은 방식) */
 import { updateHUD, startSleep } from './game.js';
+import { onLife } from './life.js';
 
 /* ══ 꿈: 운석 막기 ══
    텐트에서 잠들 때 꿈을 꾸면(game.js 의 updateSleep → pickDream), 시계가 0:00 에 멈춘 채 보랏빛 밤에 깨어난다.
@@ -507,3 +508,6 @@ export function updateDream(dt) {
     if (tracer.userData.t > 0.08) tracer.visible = false;
   }
 }
+
+/* 생명주기 (life.js): 다시 시작·메뉴로 나갈 때 꿈을 푼다 */
+onLife('reset', 'dream', resetDream);

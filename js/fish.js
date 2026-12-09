@@ -6,6 +6,7 @@ import { WATER_Y } from './terrain.js';
 import { sfx, sfxAt } from './audio.js';
 import { makeGauge, gaugeUpdate, gaugeJudge, gaugeShow, gaugeHide, banner, hideBanner, toast, showCard, hideCard } from './gauge.js';
 import { DOCK } from './dock.js';
+import { onLife } from './life.js';
 
 /* ══ 부두 낚시 ══
    부두 끝에 앉으면 낚싯대를 든다. 시선은 game.js 가 물 쪽 180°·아래 약 20°로 제한한다.
@@ -427,3 +428,4 @@ export function fishRemote(id, S, tip, dt) {
   rBob.visible = show; rLine.visible = true;
   drawLine(rGeo, tip, end || rBob.position, sag, _rent);
 }
+onLife('reset', 'fish', resetFish);

@@ -1,4 +1,5 @@
 import { ctx } from './state.js';
+import { onLife } from './life.js';
 
 /* ── 화면 문구: 역할마다 자리·모양이 하나씩 ──
    신호  banner()  화면 가운데 큰 글씨. 지금 바로 반응해야 하는 것만 (낚시 입질 "!")
@@ -120,3 +121,4 @@ export function hideBanner() { if (!el) return; clearTimeout(el.banT); el.ban.st
 export function showCard(html) { const e = ensure(); if (!e) return; e.card.innerHTML = html; e.card.style.opacity = 1; }
 export function hideCard() { if (el) el.card.style.opacity = 0; }
 export function hideAllFx() { if (!el) return; el.root.style.opacity = 0; el.card.style.opacity = 0; el.ban.style.opacity = 0; clearTimeout(el.banT); }
+onLife('reset', 'gauge', hideAllFx);

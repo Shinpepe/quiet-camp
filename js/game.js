@@ -12,17 +12,18 @@ import { initAudio, resumeAudio, setVolume, startAmbience, stopAmbience, sfx, se
 import { startChop, chopEye, chopYaw, chopPress, requestChopStop, resetChop, chopHooks, chopStats } from './chop.js';
 import { beginFish, stopFish, resetFish, fishPress, fishActive, fishBusy, fishHint, fishHooks, fishCount } from './fish.js';
 import { showJournal, hideJournal, journalHooks, prewarmJournal } from './journal.js';
-import { hideAllFx, gaugeHide, toast, guide } from './gauge.js';
+import { gaugeHide, toast, guide } from './gauge.js';
 import { showMemo, hideMemo, memoHooks } from './memo.js';
-import { snowRolling, snowSpeed, rollBlocked, snowStartable, startSnowball, rollAct, rollLabel, clearSnowman, snowHooks } from './snowman.js';
-import { onMat, resetBeach, beachHooks } from './beach.js';
-import { dreamOn, dreamGuide, dreamHint, dreamCenter, pickDream, startDream, beginShoot, dreamShoot, endDream, resetDream, takeNightmare } from './dream.js';
+import { snowRolling, snowSpeed, rollBlocked, snowStartable, startSnowball, rollAct, rollLabel, snowHooks } from './snowman.js';
+import { onMat, beachHooks } from './beach.js';
+import { dreamOn, dreamGuide, dreamHint, dreamCenter, pickDream, startDream, beginShoot, dreamShoot, endDream, takeNightmare } from './dream.js';
 import { onRoad, roadYaw } from './road.js';
 import { toggleView } from './view.js';
 import { netStart, netLobby, netRoom, netWorld, netProfile, netNotice, netStartSeat, roomNoteText, netBegin, netShare, netFx, netSeatTaken, netEnter, netHostLive, netSleepCount } from './net.js';
 import { pokerKey, pokerKeyUp, pokerWheel, pokerCancel, pokerHooks, pokerReset, pokerUpLabel, pokerEarn } from './poker.js';
-import { resetAnimals } from './animals.js';
 import { enterPhoto, exitPhoto, photoOn, photoShutter, photoWheel, photoZoom, photoZoomStep, photoHooks } from './photo.js';
+import { onLife, runLife } from './life.js';
+import { treeHit } from './treegrid.js';
 
 /* ── 조작 원칙: E 는 바라보는 것, 클릭은 손에 든 것. 앉아서 아무것도 안 보면 E = 일어나기.
    장작 패기·낚시 중에는 클릭(스페이스)이 타이밍 입력이 된다.
@@ -542,6 +543,17 @@ function clearPlanted() {
   W.planted.forEach(s => { ctx.scene.remove(s.g); disposeTree(s.g); });
   W.planted = [];
 }
+/* ── 생명주기 (life.js): game.js 가 직접 들고 있는 것의 정리 ──
+   reset: 꽂아 둔 스파클라, 불·랜턴을 그 시간대의 기본값으로, 장작 개수·트렁크 뚜껑
+   sleep: 꽂아 둔 스파클라, 모닥불 끄기 */
+onLife('reset', 'planted', clearPlanted);
+onLife('reset', 'world', () => {
+  const W = ctx.W, tm = W.tm; if (!tm) return;
+  W.fireLit = tm.stars > 0.1; W.lanternLit = tm.lantern > 0.5; W.tentLampLit = tm.tentLamp > 0.5;
+  W.splitCount = 0; W.trunkT = 0;
+});
+onLife('sleep', 'planted', clearPlanted);
+onLife('sleep', 'fire', () => { ctx.W.fireLit = false; });
 export function resetHand() {
   const h = ctx.hand;
   if (state.item === 'marsh') { h.position.set(0.24, -0.4, -0.42); h.rotation.set(0.85, 0.12, 0); return; }
@@ -694,8 +706,7 @@ export function updateSleep(dt) {
       if (sleep.wake) endDream(); else if (session.mode === 'solo') sleep.dream = pickDream();
       setIndoor(true);
       sleep.from = state.clock; sleep.to = sleep.dream ? 1 : state.clock < WAKE ? WAKE : 1 + WAKE; sleep.phase = 'night'; sleep.t = 0;
-      st.classList.add('on'); ctx.W.fireLit = false;
-      clearPlanted(); resetAnimals();
+      st.classList.add('on'); runLife('sleep');
     }
   } else if (sleep.phase === 'night') {
     const k = Math.min(1, sleep.t / 4.5), e = k * k * (3 - 2 * k);
@@ -858,12 +869,8 @@ function startSeat() {
   const list = [netStartSeat(), ...seatsOf('car')].filter(s => seatOf(s));
   return list.find(s => !netSeatTaken([s])) || null;
 }
-/* 프리뷰 씬을 재사용할 때 새로 빌드한 것과 같은 출발점으로 되돌린다 */
-function resetSceneForStart() {
-  const W = ctx.W, tm = W.tm;
-  W.fireLit = tm.stars > 0.1; W.lanternLit = tm.lantern > 0.5; W.tentLampLit = tm.tentLamp > 0.5;
-  clearPlanted(); resetChop(); resetFish(); clearSnowman(); resetBeach(); resetDream(); resetAnimals(); hideAllFx(); W.splitCount = 0; W.trunkT = 0;
-}
+/* 프리뷰 씬을 재사용할 때 새로 빌드한 것과 같은 출발점으로 되돌린다 — 각 모듈이 life.js 에 등록한 'reset' 훅 */
+function resetSceneForStart() { runLife('reset'); }
 let rebuildT = null;
 export function previewRebuild() { const f = $('#fade'); f.style.opacity = 1; clearTimeout(rebuildT); rebuildT = setTimeout(() => buildWithLoading(() => { f.style.opacity = 0; if (!ctx.running) menuAmbience(state.bg); }), 420); }
 
@@ -911,7 +918,7 @@ export function exitGame() {
   exitPhoto(true);
   startGen++; starting = false;
   hidePause(); ctx.running = false; if (document.pointerLockElement) document.exitPointerLock();
-  endSleepUI(); sleep.wait = false; sleep.bed = 'bed'; resetDream(); state.mode = 'seated'; state.seat = 'car'; stashed = null; putBack(); clearPlanted(); resetChop(); resetFish(); clearSnowman(); resetAnimals(); hideAllFx();
+  endSleepUI(); sleep.wait = false; sleep.bed = 'bed'; state.mode = 'seated'; state.seat = 'car'; stashed = null; putBack(); runLife('reset');
   $('#hud').classList.remove('on'); $('#trunk').classList.remove('on'); hideJournal(); hideMemo(); guideReady = false; guide(null); pokerReset(true);
   $('#fade').style.opacity = 0;
   stopAmbience(); setIndoor(false); setVolume(settings.vol); menuAmbience(state.bg); ctx.hand.visible = false; hideJoy();
@@ -938,7 +945,7 @@ function blockedAt(x, z) {
     const dx = Math.max(b.x[0] - x, 0, x - b.x[1]), dz = Math.max(b.z[0] - z, 0, z - b.z[1]);
     if (dx * dx + dz * dz < PR * PR) return true;
   }
-  for (const t of ctx.W.trees) if (Math.hypot(x - t[0], z - t[1]) < t[2] + PR) return true;
+  if (treeHit(ctx.W.trees, x, z, PR)) return true;
   if (onPlatform(x, z)) return false;
   if (terrainH(x, z, ctx.W.cfg) < -0.35) return true;
   if (Math.hypot(x, z) > 90) return true;

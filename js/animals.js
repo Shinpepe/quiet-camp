@@ -8,6 +8,8 @@ import { onMat } from './beach.js';
 import { sfxAt } from './audio.js';
 /* dream.js → game.js → 이 파일로 이어지는 순환이지만, 서로 실행 중에만 부르므로 괜찮다 */
 import { dreamOn } from './dream.js';
+import { onLife } from './life.js';
+import { treeHit } from './treegrid.js';
 
 /* ══ 동물: 바라보기만 ══
    흰뺨검둥오리 가족·다람쥐(숲) · 산토끼·여우(설산) · 달랑게·바다거북(해변). 나오는 시각·간격·경계 거리는 data.js 의 ANIMALS·ANIMAL.
@@ -595,7 +597,7 @@ function groundOk(x, z, pad = 0.12) {
   if (x * x + z * z > 70 * 70 || hT(x, z) < WATER_Y + 0.08) return false;
   for (const b of blocks()) if (x > b.x[0] - pad && x < b.x[1] + pad && z > b.z[0] - pad && z < b.z[1] + pad) return false;
   for (const p of W.platforms) if (x > p.x[0] && x < p.x[1] && z > p.z[0] && z < p.z[1]) return false;
-  for (const t of W.trees) { const dx = x - t[0], dz = z - t[1], r = t[2] * 0.85 + pad; if (dx * dx + dz * dz < r * r) return false; }
+  if (treeHit(W.trees, x, z, pad, 0.85)) return false;
   return true;
 }
 /* 오리: 물가에서 3.5m 넘게 떨어진 깊은 물, 부두 둘레는 피한다 */
@@ -705,9 +707,33 @@ function threat(a, P) {
 }
 const nearest = (a, P) => P.reduce((b, p) => !b || Math.hypot(p.x - a.x, p.z - a.z) < Math.hypot(b.x - a.x, b.z - a.z) ? p : b, null);
 const farFrom = (a, P) => P.every(p => Math.hypot(p.x - a.x, p.z - a.z) > ANIMAL.gone);
+/* 지금 자리에서 (x, z) 까지 곧게 가는 길이 비어 있는지 (0.6m 간격으로 살핀다) */
+function pathOk(a, x, z) {
+  const dx = x - a.x, dz = z - a.z, n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.6));
+  for (let i = 1; i <= n; i++) { const t = i / n; if (!a.S.ok(a.x + dx * t, a.z + dz * t)) return false; }
+  return true;
+}
+/* 지금 자리에서 (x, z) 로 가는 길이 p 에 가장 가까워지는 거리 */
+function passDist(a, x, z, p) {
+  const dx = x - a.x, dz = z - a.z, L2 = dx * dx + dz * dz || 1, u = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / L2, 0, 1);
+  return Math.hypot(a.x + dx * u - p.x, a.z + dz * u - p.z);
+}
+/* from 에서 멀어지는 곳: 끝점뿐 아니라 가는 길도 비어 있어야 한다.
+   정면(멀어지는 쪽)부터 좌우로 넓혀 가며 찾고, 벽에 몰리면 옆으로(최대 ±137°) 빠져나간다.
+   옆·뒤쪽으로 빠질 때는 사람 곁을 너무 가까이 스치지 않는 길만. 다 막히면 거리를 줄여 다시 찾는다 */
+const AWAY = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.0, -2.0, 2.4, -2.4];
 function away(a, from, dist) {
-  const base = Math.atan2(a.x - from.x, a.z - from.z);
-  for (const d of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) { const g = base + d, x = a.x + Math.sin(g) * dist, z = a.z + Math.cos(g) * dist; if (a.S.ok(x, z)) return [x, z]; }
+  const base = Math.atan2(a.x - from.x, a.z - from.z), now = Math.hypot(a.x - from.x, a.z - from.z);
+  const clear = Math.min(3, a.C.flee * 0.6, now * 0.8);
+  for (const k of [1, 0.6, 0.35]) {
+    const r = dist * k;
+    for (const d of AWAY) {
+      const g = base + d, x = a.x + Math.sin(g) * r, z = a.z + Math.cos(g) * r;
+      if (!a.S.ok(x, z) || !pathOk(a, x, z)) continue;
+      if (Math.abs(d) > 1.6 && passDist(a, x, z, from) < clear) continue;
+      return [x, z];
+    }
+  }
   return null;
 }
 function leaveTarget(a, P) {
@@ -716,12 +742,13 @@ function leaveTarget(a, P) {
 }
 function toLeave(a, P) {
   if (a.S.leaveBy === 'dig') { set(a, 'act'); a.dur = a.S.actDur; return; }
-  const t = leaveTarget(a, P); if (t) { a.tx = t[0]; a.tz = t[1]; } else { a.tx = a.x; a.tz = a.z; }
+  const t = leaveTarget(a, P); if (t) { a.tx = t[0]; a.tz = t[1]; } else { a.tx = a.x; a.tz = a.z; a.noWay = 0.5; }
   set(a, 'leave');
 }
+/* 달아날 곳이 없으면 멈춰 바라본다. 그 뒤 0.5초 동안은 다시 찾지 않는다 (막힌 자리에서 매 프레임 무거운 길 찾기를 하지 않게) */
 function toFlee(a, th) {
-  const t = away(a, th, a.S.fleeDist);
-  if (!t) { if (a.st !== 'alert') set(a, 'alert'); return; }
+  const t = a.noWay > 0 ? null : away(a, th, a.S.fleeDist);
+  if (!t) { if (!(a.noWay > 0)) a.noWay = 0.5; if (a.st !== 'alert') set(a, 'alert'); return; }
   a.tx = t[0]; a.tz = t[1]; a.flick = 1; set(a, 'flee');
 }
 /* 새 목표: 모두 오래 가만히 있으면 그 사람 근처(경계 거리 바로 바깥)로, 아니면 종마다 고르는 곳 */
@@ -748,13 +775,15 @@ function stepTo(a, tx, tz, sp, dt, wob = 0) {
 function think(a, dt, P) {
   const S = a.S, C = a.C;
   if (S.think) { S.think(a, dt, P); return; }
-  a.life -= dt;
+  a.life -= dt; a.noWay = Math.max(0, (a.noWay || 0) - dt);
   const [th, eff] = threat(a, P);
   const calm = a.st === 'roam' || a.st === 'rest' || a.st === 'alert' || (a.st === 'act' && !S.actLock);
   if (calm && th) {
     if (eff < C.flee) { toFlee(a, th); return; }
     if (eff < C.alert && a.st !== 'alert') { set(a, 'alert'); a.flick = 1; }
   }
+  /* 떠나는 중에도 사람이 달아날 거리 안으로 오면 다시 달아난다 (예전엔 떠나기 시작하면 사람을 보지 않았다) */
+  else if (a.st === 'leave' && th && eff < C.flee) { toFlee(a, th); return; }
   switch (a.st) {
     case 'roam': { const r = stepTo(a, a.tx, a.tz, S.walk, dt); if (r === true) { set(a, 'rest'); a.dur = rnd(S.rest[0], S.rest[1]); } else if (r === 'blocked') newRoam(a, P); break; }
     case 'rest':
@@ -773,14 +802,21 @@ function think(a, dt, P) {
       break;
     case 'flee': {
       const r = stepTo(a, a.tx, a.tz, S.run, dt, S.zig ? 0.8 * Math.sin(a.t * 6 + a.id) : 0);
-      if (r || a.t > 8) { if (S.fleeEnd === 'dig') { set(a, 'act'); a.dur = S.actDur; } else toLeave(a, P); }
+      if (r === 'blocked' && a.t <= 8) {
+        /* 길이 막혔다: 그 자리에서 다시 달아날 곳을 찾는다 (벽을 따라 옆으로 빠지기 포함).
+           없으면 멈춰 바라보다가 잠시 뒤 다시 살핀다 — 예전엔 여기서 "다 달아났다"로 치고 떠나기로 넘어갔다 */
+        a.stuck = 0;
+        const t = th && !(a.noWay > 0) ? away(a, th, S.fleeDist) : null;
+        if (t) { a.tx = t[0]; a.tz = t[1]; } else { a.noWay = 0.5; set(a, 'alert'); }
+      } else if (r || a.t > 8) { if (S.fleeEnd === 'dig') { set(a, 'act'); a.dur = S.actDur; } else toLeave(a, P); }
       break;
     }
     case 'leave': {
       const r = stepTo(a, a.tx, a.tz, S.walk * 1.8, dt);
       if (farFrom(a, P) && (a.t > 15 || !seen(a))) a.dead = true;
-      else if (r) { const t = leaveTarget(a, P); if (t) { a.tx = t[0]; a.tz = t[1]; } }
-      if (a.t > 45) a.dead = true;
+      else if (r && !(a.noWay > 0)) { a.stuck = 0; const t = leaveTarget(a, P); if (t) { a.tx = t[0]; a.tz = t[1]; } else a.noWay = 0.5; }
+      /* 오래 걸리면 사라지되, 눈앞에서 갑자기 사라지지는 않게 (90초는 안전장치) */
+      if (a.t > 90 || (a.t > 45 && !seen(a))) a.dead = true;
       break;
     }
   }
@@ -1020,3 +1056,5 @@ if (typeof window !== 'undefined') window.spawnAnimal = key => {
   if (!A.on || !ctx.running || session.mode === 'guest' || !Object.hasOwn(ANIMALS, key) || ANIMALS[key].bg !== state.bg) return null;
   return spawn(key, people(0), true) ? key : null;
 };
+onLife('reset', 'animals', resetAnimals);
+onLife('sleep', 'animals', resetAnimals);

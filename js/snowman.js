@@ -10,6 +10,8 @@ import { sfx, sfxAt, setSnowRoll } from './audio.js';
 import { toast } from './gauge.js';
 /* game.js 도 이 파일을 불러오지만, 서로 실행 중에만 부르므로 순환해도 괜찮다 (scene.js 와 같은 방식) */
 import { player, updateHUD } from './game.js';
+import { onLife } from './life.js';
+import { treeHit } from './treegrid.js';
 
 /* ── 눈사람 만들기 (설산 전용) ──
    발밑 눈밭을 보고 E → 눈 뭉치기. 걸으면 앞의 눈덩이가 굴러가며 커진다 (dr ∝ ds / r — 클수록 더디게).
@@ -274,7 +276,7 @@ function blockedFor(x, z, r) {
     const dx = Math.max(b.x[0] - x, 0, x - b.x[1]), dz = Math.max(b.z[0] - z, 0, z - b.z[1]);
     if (dx * dx + dz * dz < r * r) return true;
   }
-  for (const t of W.trees) if (Math.hypot(x - t[0], z - t[1]) < t[2] + r) return true;
+  if (treeHit(W.trees, x, z, r)) return true;
   for (const p of W.platforms) if (x > p.x[0] - r && x < p.x[1] + r && z > p.z[0] - r && z < p.z[1] + r) return true;
   return false;
 }
@@ -574,3 +576,4 @@ export function snowLoad(L) {
     S.men.push(buildMan(body, head, { yaw: d.yaw, id: d.id, remote: true, instant: true }));
   });
 }
+onLife('reset', 'snowman', clearSnowman);

@@ -7,6 +7,7 @@ import { tex } from './textures.js';
 import { makeLantern } from './props.js';
 import { sfx } from './audio.js';
 import { toast } from './gauge.js';
+import { onLife } from './life.js';
 
 /* ── 해변: 물가의 돗자리와 파라솔 (해변 전용) ──
    돗자리를 보고 E → 눕기 (손에 든 것은 낚시처럼 맡겨 두고, 일어나면 돌려준다 — game.js 의 lieDown).
@@ -218,3 +219,4 @@ export const parasolMoving = () => B.on && B.p < 1;
 export function resetBeach() { if (!B.on) return; B.k = B.from = B.to = startOpen(); B.p = 1; shape(0.4); }
 /* 돗자리 위인지. pad 만큼 바깥까지 넓혀 본다 (발소리는 0, 발자국은 발자국 크기만큼) */
 export function onMat(x, z, pad = 0) { if (!B.on) return false; const m = BEACH.mat; return Math.abs(x - m.x) < m.w / 2 + pad && Math.abs(z - m.z) < m.l / 2 + pad; }
+onLife('reset', 'beach', resetBeach);
