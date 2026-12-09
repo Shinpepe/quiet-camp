@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ctx, state, settings, session } from './state.js';
-import { BG, ITEMS } from './data.js';
+import { BG, ITEMS, CAR, carPt } from './data.js';
 import { rnd, smooth, std, shadowed, softTex, canvasTex, NOISE_GLSL, SKY_GLSL, FOG, stream } from './util.js';
 import { makeGround, makeWater, terrainH, bakeHeightMap, bakeShoreTex, waterEdge } from './terrain.js';
 import { makeVegetation } from './vegetation.js';
@@ -331,7 +331,7 @@ export function buildScene(bgKey) {
   if (cfg.water) { W.water = makeWater(cfg.water, cur, W.uTime, W.heightTex, waterEdge(cfg)); scene.add(W.water); }
   makeVegetation(cfg);
   if (cfg.dock) {
-    scene.add(makeDock()); W.platforms.push({ x: [4.95, 6.45], z: [-19.15, -7.9], y: 0.36 });
+    scene.add(makeDock()); W.platforms.push({ x: [DOCK.x - 0.75, DOCK.x + 0.75], z: [DOCK.z1 + 0.05, DOCK.z0 + 0.3], y: DOCK.top });
     /* 태클 상자(노트가 놓인 상자)는 원으로 막는다. 미끼 통은 막지 않는다 — 둘 사이가 좁아 둘 다 막으면 부두 끝으로 가는 길이 닫힌다 */
     W.trees.push([JOURNAL.x, JOURNAL.z, 0.18]);
   }
@@ -360,7 +360,7 @@ export function buildScene(bgKey) {
   /* 모닥불 그림자: castShadow 를 바꾸면 재컴파일이 나므로 고정하고, 불이 꺼져 있으면 main.js 가 큐브맵 갱신만 멈춘다 */
   W.fireLight.castShadow = settings.shadow && FINE;
   W.fireLight.shadow.autoUpdate = W.fireLit;
-  const car = makeCar(); car.position.set(0, 0, 8); scene.add(car);
+  const car = makeCar(); car.position.set(CAR.x, 0, CAR.z); scene.add(car);
   makeProps();
   /* 홀덤 테이블 (멀티 배치에만) */
   if (L.poker) buildPoker(L.poker);
@@ -374,7 +374,7 @@ export function buildScene(bgKey) {
   /* 동물: 식생·유목·부두가 W.trees 에 들어간 뒤에 (다람쥐가 오갈 나무 줄기를 모으고, 이 장소 동물을 미리 만들어 둔다) */
   buildAnimals(cfg);
   contactShadow(T.x, T.z + 0.1, T.w + 2.0, T.l + 2.2); L.chairs.forEach(([x, z]) => contactShadow(x, z, 1.3, 1.3, 0.7));
-  contactShadow(L.table[0], L.table[1], 1.0, 1.0, 0.6); contactShadow(0, 8.05, 3.4, 6.4); contactShadow(L.fire[0], L.fire[1], 2.0, 2.0, 0.6);
+  contactShadow(L.table[0], L.table[1], 1.0, 1.0, 0.6); contactShadow(CAR.x, CAR.z + 0.05, 3.4, 6.4); contactShadow(L.fire[0], L.fire[1], 2.0, 2.0, 0.6);
   contactShadow(L.cooler[0], L.cooler[1], 1.0, 0.9, 0.6); contactShadow(L.pack[0], L.pack[1], 0.8, 0.8, 0.5);
 
   W.steam = new Particles(160, { color: 0xffffff, size: 0.05, opacity: 0.32 }); scene.add(W.steam.mesh);
@@ -416,11 +416,11 @@ export function buildScene(bgKey) {
   const chairs = seatsIn('chair'), cars = seatsIn('car'), tents = seatsIn('tent'), beds = seatsIn('bed');
   /* 차 문: 운전석·조수석·뒷좌석 왼쪽·오른쪽 (1인은 운전석만) */
   const DOORS = [
-    { id: 'car',  pos: [-0.97, 1.0, 8.1], label: '운전석에 앉기' }, { id: 'car2', pos: [0.97, 1.0, 8.1], label: '조수석에 앉기' },
-    { id: 'car3', pos: [-0.97, 1.0, 9.3], label: '뒷좌석에 앉기' }, { id: 'car4', pos: [0.97, 1.0, 9.3], label: '뒷좌석에 앉기' },
+    { id: 'car',  pos: carPt(-0.97, 1.0, 0.1), label: '운전석에 앉기' }, { id: 'car2', pos: carPt(0.97, 1.0, 0.1), label: '조수석에 앉기' },
+    { id: 'car3', pos: carPt(-0.97, 1.0, 1.3), label: '뒷좌석에 앉기' }, { id: 'car4', pos: carPt(0.97, 1.0, 1.3), label: '뒷좌석에 앉기' },
   ].filter(d => L.seats[d.id]);
   W.interact = [
-    { id: 'trunk',    pos: [0, 1.0, 10.45],     r: 1.5, hit: 0.9,  from: ['walk'],          label: () => dreamOn() ? '트렁크 확인하기' : '트렁크 열기', act: openTrunk },
+    { id: 'trunk',    pos: carPt(0, 1.0, 2.45),     r: 1.5, hit: 0.9,  from: ['walk'],          label: () => dreamOn() ? '트렁크 확인하기' : '트렁크 열기', act: openTrunk },
     ...chairs.map((id, i) => ({ id, pos: [L.chairs[i][0], 0.6, L.chairs[i][1]], r: 1.8, hit: 0.45, from: ['walk'], label: () => '의자에 앉기', act: () => sitDown(id) })),
     ...seatsIn('poker').map((id, i) => ({ id, pos: [L.poker.chairs[i][0], 0.6, L.poker.chairs[i][1]], r: 1.8, hit: 0.45, from: ['walk'], label: () => '홀덤 자리에 앉기', act: () => sitPoker(id) })),
     { id: 'tent',     pos: [T.x, 0.7, T.z - T.l / 2 - 0.03], r: 1.5, hit: L.multi ? 1.4 : 1.0, from: ['walk'], label: () => '텐트에 들어가기', act: () => sitDown('tent') },
@@ -433,7 +433,7 @@ export function buildScene(bgKey) {
     /* 침낭: 텐트 자리마다 자기 앞의 침낭 */
     ...beds.map((id, i) => ({ id, pos: [T.x + T.bags[i], 0.25, T.z + 0.05], r: 1.8, hit: 0.5, from: [tents[i]], label: () => dreamOn() && session.mode === 'solo' ? '꿈에서 깨기' : '침낭에 눕기', act: startSleep })),
     /* 실내등·메모: 차의 모든 좌석에서 (멀티의 메모는 가운데 팔걸이 위 — 뒷좌석에서도 닿게 조금 넓게) */
-    { id: 'dome',     pos: [0, 1.78, 8.32], r: L.multi ? 1.3 : 1.0, hit: 0.15, from: cars, label: () => W.domeLit ? '실내등 끄기' : '실내등 켜기', act: () => toggleLamp('dome') },
+    { id: 'dome',     pos: carPt(0, 1.78, 0.32), r: L.multi ? 1.3 : 1.0, hit: 0.15, from: cars, label: () => W.domeLit ? '실내등 끄기' : '실내등 켜기', act: () => toggleLamp('dome') },
     { id: 'memo',     pos: L.memo,          r: L.multi ? 1.4 : 1.0, hit: 0.14, from: cars, label: () => '캠핑 메모 보기', tap: '메모 보기', act: openMemo },
   ];
   /* 부두 끝: 앉아서 낚시하기 + 태클 상자 위의 노트(물고기 도감). 노트는 서서 내려다볼 때만 (낚시 중에는 시선이 물 쪽으로 묶여 있다).

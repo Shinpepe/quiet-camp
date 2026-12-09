@@ -4,6 +4,7 @@ import { clamp } from './util.js';
 import { terrainH } from './terrain.js';
 import { fishActive } from './fish.js';
 import { camp, seatKind } from './camp.js';
+import { CAR } from './data.js';
 /* game.js 와 서로 불러오지만, 실행 중에만 부르므로 순환해도 괜찮다 */
 import { showToast } from './game.js';
 import { mountItem, updateLocalAvatar } from './avatar.js';
@@ -30,7 +31,7 @@ function allowed() {
 }
 /* 카메라가 들어가면 안 되는 곳: 차 · 텐트(삼각 단면 — 지금 캠프 배치의 텐트 크기로) */
 function camBlocked(x, y, z) {
-  if (x > -1.05 && x < 1.05 && z > 5.45 && z < 10.55 && y < 1.98) return true;
+  if (Math.abs(x - CAR.x) < CAR.hw + 0.07 && z > CAR.z + CAR.z0 - 0.07 && z < CAR.z + CAR.z1 + 0.05 && y < CAR.top) return true;
   const t = camp().tent, half = t.w / 2 + 0.15, tx = Math.abs(x - t.x);
   if (tx < half && z > t.z - t.l / 2 - 0.15 && z < t.z + t.l / 2 + 0.3 && y < (t.h + 0.05) * (1 - tx / half) + 0.05) return true;
   return false;

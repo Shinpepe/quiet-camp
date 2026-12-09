@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ctx, state, settings, saveSettings, DAY_LEN, records, session } from './state.js';
 import { bindHome, showHome, inviteLink } from './home.js';
-import { BG, TIME, ITEMS, EYE, PR, WAKE, CHOP, ICON, GEAR, GEAR_DEFAULT, FISHING, memoFor, ROAST, roastStage, BEACH, DREAM, POKER } from './data.js';
+import { BG, TIME, ITEMS, EYE, PR, WAKE, CHOP, ICON, GEAR, GEAR_DEFAULT, FISHING, memoFor, ROAST, roastStage, BEACH, DREAM, POKER, carXZ } from './data.js';
 import { camp, campForBuild, multiCamp, blocks, seatOf, seatKind, seatsOf } from './camp.js';
 import { $, clamp, wrapPI, isTouch, rnd, josa, setSeed, newSeed } from './util.js';
 import { terrainH, shoreOff } from './terrain.js';
@@ -487,9 +487,9 @@ export function useCooler() {
 
 /* ── 마시멜로 굽기: 서서 모닥불 가까이(ROAST.near) 불꽃 자리를 바라볼 때만 굽는다 ──
    roastSpot: 'roast' = 구울 수 있음, 'cold' = 불이 꺼져 있음, null = 굽는 자리가 아님(클릭하면 먹는다) */
-/* 불꽃 자리: 지금 캠프 배치의 모닥불 가운데, 높이는 ROAST.fire 의 y */
+/* 불꽃 자리: 지금 캠프 배치의 모닥불 가운데, 높이는 ROAST.flameY */
 const FIRE = new THREE.Vector3(), _rv = new THREE.Vector3(), _rf = new THREE.Vector3();
-const fireSpot = () => { const f = camp().fire; return FIRE.set(f[0], ROAST.fire[1], f[1]); };
+const fireSpot = () => { const f = camp().fire; return FIRE.set(f[0], ROAST.flameY, f[1]); };
 /* 꼬치 끝이 닿을 자리: 모닥불 가운데에서 플레이어 쪽으로 12cm, 불꽃 높이 */
 export function roastTarget(out) {
   const F = fireSpot(), c = ctx.camera.position, dx = c.x - F.x, dz = c.z - F.z, d = Math.hypot(dx, dz) || 1;
@@ -884,7 +884,7 @@ export function startGame(fromHost) {
     /* 모두 차를 타고 도착한다: 1인·방장은 운전석, 친구는 조수석·뒷좌석. 좌석이 모두 차 있으면 차 옆에 서서 시작한다 */
     const seat = startSeat();
     if (seat) { state.mode = 'seated'; state.seat = seat; ctx.camera.position.set(...seatOf(seat).pos); }
-    else { state.mode = 'walk'; state.seat = null; player.x = -2.2; player.z = 7.2; ctx.camera.position.set(player.x, floorY(player.x, player.z) + EYE, player.z); }
+    else { state.mode = 'walk'; state.seat = null; [player.x, player.z] = carXZ(-2.2, -0.8); ctx.camera.position.set(player.x, floorY(player.x, player.z) + EYE, player.z); }
     ctx.camera.rotation.set(0, 0, 0);
     const night = isNightClock(state.clock);
     ctx.W.wasNight = night;

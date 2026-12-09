@@ -87,7 +87,7 @@ function windAt(T, key) {
 }
 
 let last = performance.now(), T = 0, lastSec = -1;
-const _c = new THREE.Color(), tmpV = new THREE.Vector3(), fwdV = new THREE.Vector3(), basePos = new THREE.Vector3(), sipPos = new THREE.Vector3(), firePos = new THREE.Vector3(0.3, 0.25, -1.4), _sp = new THREE.Vector3();
+const _c = new THREE.Color(), tmpV = new THREE.Vector3(), fwdV = new THREE.Vector3(), basePos = new THREE.Vector3(), sipPos = new THREE.Vector3(), firePos = new THREE.Vector3(), _sp = new THREE.Vector3();
 /* 텐트 랜턴이 천에 비치는 색: 랜턴의 주황(_gw)과 천 색(_gc)을 섞는다 */
 const _gw = new THREE.Color(0xff8a30), _gc = new THREE.Color();
 const lampTo = (light, lit, base, floor, flick, dt) => { const tgt = lit ? Math.max(base, floor) * flick : 0; light.intensity += (tgt - light.intensity) * Math.min(1, dt * 6); };

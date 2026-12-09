@@ -95,4 +95,3 @@ export function mergeParts(parts) {
   });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals(); return geo;
 }
-export const tintOf = (v, hueShift) => [rnd(0.85, 1.15) * (1 + (hueShift || 0)), rnd(0.85, 1.15), rnd(0.85, 1.15) * (1 - (hueShift || 0))];

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ctx, state, session } from './state.js';
-import { GEAR, GEAR_DEFAULT, ROAST } from './data.js';
+import { GEAR, GEAR_DEFAULT, ROAST, carPt } from './data.js';
 import { rnd, fbm, smooth, std, smoothM, METAL, shadowed, bar, jitter, softTex, shadowTex, canvasTex, NOISE_GLSL, stream } from './util.js';
 import { terrainH } from './terrain.js';
 import { tex, T } from './textures.js';
@@ -644,7 +644,7 @@ export function makeProps() {
   });
   cooler.position.set(cp.cooler[0], 0, cp.cooler[1]); cooler.rotation.y = -1.8; scene.add(shadowed(cooler)); ctx.W.coolerLid = cooler.userData.lid;
   /* 배낭: 게임 질감(천 노멀)을 입힌 재질로 makeBackpack 을 만들고 1.15배로 키운다 (높이 약 75cm).
-     머그가 아이스박스와 붙어 보이지 않게 아이스박스 반대쪽으로 조금 떼어 놓는다 (data.js 의 BLOCKS·scene.js 의 접지 그림자도 이 위치) */
+     머그가 아이스박스와 붙어 보이지 않게 아이스박스 반대쪽으로 조금 떼어 놓는다 (걷기 충돌·접지 그림자도 캠프 배치표의 이 자리를 쓴다) */
   const pack = makeBackpack({
     body: cloth(0x4d6b3a, 3), dark: cloth(0x3e5730, 3), pocket: cloth(0x46633a, 3),
     strap: cloth(0x2c3029, 2), web: smoothM(0x25272a, { roughness: 0.8 }), buckle: smoothM(0x141414, { roughness: 0.4 }),
@@ -1196,7 +1196,7 @@ export function makeSnowCaps() {
   const scene = ctx.scene, snow = smoothM(0xf5f8fc, Object.assign({ roughness: 0.95 }, tex('snow', 2, 2, 0.35)));
   let seed = 1;
   const cap = (w, d, h, x, y, z, ry, slope) => { const m = new THREE.Mesh(snowCapGeo(w, d, h, slope, seed += 2.3), snow); m.position.set(x, y, z); m.rotation.y = ry || 0; m.castShadow = false; m.receiveShadow = true; scene.add(m); };
-  cap(1.7, 2.8, 0.1, 0, 1.9, 8.875);
+  cap(1.7, 2.8, 0.1, ...carPt(0, 1.9, 0.875));
   /* 보닛 상판 윗면은 y 1.14 (1.02 + 0.24/2). 그 위 5mm 에서 시작해야 보인다 — 예전 1.07 은 보닛 안에 묻혀 있었다 */
-  cap(1.75, 1.05, 0.07, 0, 1.145, 6.325);
+  cap(1.75, 1.05, 0.07, ...carPt(0, 1.145, -1.675));
 }

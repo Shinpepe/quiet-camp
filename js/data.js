@@ -108,13 +108,13 @@ export const memoFor = bg => MEMO.filter(m => !m.only || m.only.includes(bg));
 export const SNOW = { start: 0.08, min: 0.18, max: 0.45, grow: 0.0039, near: 0.35, slow: 0.3, maxBalls: 6, maxMen: 3, trackLife: 30, range: 45 };
 
 /* 마시멜로 굽기
-   fire: 꼬치 끝이 닿을 불꽃 자리 — 1인 모닥불 가운데 x·z 와 불꽃 높이 y (멀티는 CAMP.multi.fire 의 x·z 에 같은 높이)
+   flameY: 꼬치 끝이 닿을 불꽃 높이 (x·z 는 캠프 배치표의 모닥불 자리 — camp().fire)
    near: 모닥불 가운데까지 수평 거리가 이 안이어야 굽는다 (m). 모닥불 충돌 때문에 가장 가까이 서도 약 1.05m
    aim: 시선과 불꽃 자리 사이 각도가 이보다 작으면 "불을 바라본다" (rad)
    at: 익음 단계가 바뀌는 시각(불에 댄 초) — 덜 익음 < 4 ≤ 잘 익음 < 8 ≤ 완벽 < 11 ≤ 탐. 11초를 넘겨 불에 대고 있으면 불이 붙는다
    eat: 단계별로 먹었을 때의 소식 */
 export const ROAST = {
-  fire: [0.3, 0.72, -1.4], near: 1.55, aim: 0.6, at: [4, 8, 11],
+  flameY: 0.72, near: 1.55, aim: 0.6, at: [4, 8, 11],
   eat: ['아직 속은 차갑다', '달달한 맛이 느껴진다', '겉은 바삭하고 속은 촉촉하다', '쓴맛이 느껴진다'],
 };
 export const roastStage = c => c < ROAST.at[0] ? 0 : c < ROAST.at[1] ? 1 : c < ROAST.at[2] ? 2 : 3;
@@ -129,16 +129,28 @@ export const BEACH = {
   head: [5.5, -4.8], eye: 0.32, lie: 0.9, look: [1.75, -0.1, 1.3], lantern: [4.72, -4.65],
 };
 
+/* ══ 자동차·부두 자리 ══
+   여러 파일이 이 값 하나를 읽는다 — 차나 부두를 옮기려면 여기만 고치면 된다.
+   CAR: 차를 놓는 자리 (x, z). 차 기준 좌표는 props.js makeCar 와 같다 (앞 = −z, 원점 = 차 바닥 가운데).
+        hw = 걷기 충돌 반폭, z0·z1 = 걷기 충돌 앞뒤 끝(범퍼 포함, 차 기준), top = 3인칭 카메라가 들어가지 않는 높이.
+        차는 돌리지 않는다 (돌리려면 carPt 에 회전을 더해야 한다)
+   carPt(차 기준 x, y, z) → 월드 [x, y, z] · carXZ(차 기준 x, z) → 월드 [x, z]
+   DOCK: 부두. x = 가운데, top = 판자 윗면, z0 = 물가 쪽 끝, z1 = 물 쪽 끝 */
+export const CAR = { x: 0, z: 8, hw: 0.98, z0: -2.48, z1: 2.5, top: 1.98 };
+export const carPt = (lx, ly, lz) => [CAR.x + lx, ly, CAR.z + lz];
+export const carXZ = (lx, lz) => [CAR.x + lx, CAR.z + lz];
+export const DOCK = { x: 5.7, top: 0.36, z0: -8.2, z1: -19.2, half: 0.78 };
+
 /* 1인 캠핑의 자리.
    pos: 앉은 눈 위치 · stand: 일어나 서는 자리 [x, z] · at: 아바타가 앉는 자리 [x, y, z, 몸 방향]
-   부두 끝 자리는 dock.js 의 DOCK(끝 z −19.2, 윗면 0.36)에 맞춘다: 끝 판자 가장자리에 걸터앉은 눈높이
+   부두 끝 자리는 위의 DOCK 에 맞춘다: 끝 판자 가장자리에 걸터앉은 눈높이
    멀티의 자리는 아래 캠프 배치표가 만든다 (CAMP.multi.seats) */
 export const SEAT = {
-  car:   { pos: [-0.45, 1.28, 8.15], stand: [-2.1, 8.2], name: '운전석', up: '차에서 내리기', at: [-0.45, 0, 8.08, 0] },
+  car:   { pos: carPt(-0.45, 1.28, 0.15), stand: carXZ(-2.1, 0.2), name: '운전석', up: '차에서 내리기', at: [...carPt(-0.45, 0, 0.08), 0] },
   chair: { pos: [1.5, 1.05, 0.95], stand: [1.5, -0.1], name: '의자', up: '일어나기', at: [1.5, 0, 0.84, 0] },
   tent:  { pos: [-1.6, 0.72, 1.85], stand: [-1.6, -1.3], name: '텐트 안', up: '텐트에서 나가기', at: [-1.6, 0.05, 1.7, 0] },
   bed:   { pos: [-1.1, 0.45, 1.95], yaw: Math.PI, pitch: 1.15, stand: [-1.6, -1.3], name: '침낭', up: '일어나기', at: [-1.1, 0.17, 2.0, 0] },
-  dock:  { pos: [5.7, 1.12, -18.95], stand: [5.7, -17.8], name: '부두 끝', up: '일어나기' },
+  dock:  { pos: [DOCK.x, DOCK.top + 0.76, DOCK.z1 + 0.25], stand: [DOCK.x, DOCK.z1 + 1.4], name: '부두 끝', up: '일어나기' },
   /* 해변 돗자리: pos 는 beach.js 가 땅 높이에 맞춰 채운다 */
   mat:   { pos: [5.5, 0.4, -4.8], stand: [4.6, -5.3], name: '돗자리', up: '일어나기' },
 };
@@ -180,7 +192,7 @@ const SOLO = {
   fire: [0.3, -1.4],
   chairs: [[1.5, 0.8, 0]],
   table: [0.6, 0.5], cooler: [2.4, 0.6], pack: [3.05, 0.15], stump: [2.55, -1.95], pile: [1.85, -2.55],
-  memo: [0.43, 0.83, 8.05],
+  memo: carPt(0.43, 0.83, 0.05),
 };
 /* ══ 홀덤 테이블 (멀티 배치에만, cards.js·scene.js·game.js) ══
    at: 테이블 가운데 [x, z] — 모닥불 오른쪽 뒤. 차에서 불가로 가는 길은 비켜 있다
@@ -211,16 +223,16 @@ const MULTI = {
   /* 반지름 1.9m, 왼쪽부터 129° · 103° · 77° · 51° — 의자 사이 약 0.2m */
   chairs: arc(MULTI_FIRE, 1.9, [129, 103, 77, 51]),
   table: [3.75, -0.6], cooler: [3.75, 0.25], pack: [4.6, 0.2], stump: [5.0, -2.2], pile: [5.6, -2.9],
-  memo: [0, 0.83, 8.3], blanket: [0, 0.78, 9.3],
+  memo: carPt(0, 0.83, 0.3), blanket: carPt(0, 0.78, 1.3),
   poker: Object.assign({}, POKER, { chairs: pokerChairs(POKER) }),
 };
 
-/* 배치표 → 걷기 충돌. 1인 배치표로 만들면 예전 BLOCKS 와 같은 값이 나온다 */
+/* 배치표 → 걷기 충돌 */
 function campBlocks(L) {
   const t = L.tent, hw = t.w / 2 + 0.15, box = (p, hx, hz) => ({ x: [p[0] - hx, p[0] + hx], z: [p[1] - hz, p[1] + hz] });
   const out = [
     /* 자동차: 차체·범퍼 (바퀴는 옆으로 1.13m 까지 나오지만 서 있는 눈높이에서는 닿지 않는다) */
-    { x: [-0.98, 0.98], z: [5.52, 10.5] },
+    { x: [CAR.x - CAR.hw, CAR.x + CAR.hw], z: [CAR.z + CAR.z0, CAR.z + CAR.z1] },
     /* 텐트: 플라이 양옆 + 뒤 플라이 끝. 앞은 문에서 약 0.4m 앞에 서도록 */
     { x: [t.x - hw, t.x + hw], z: [t.z - t.l / 2 - 0.08, t.z + t.l / 2 + 0.23] },
   ];
@@ -253,9 +265,9 @@ function campBlocks(L) {
 function campSeats(L) {
   const S = {}, t = L.tent, n = i => i ? String(i + 1) : '', out = [t.x, t.z - t.l / 2 - 1.2];
   S.car = SEAT.car;
-  S.car2 = { pos: [0.45, 1.28, 8.15], stand: [2.1, 8.2], name: '조수석', up: '차에서 내리기', at: [0.45, 0, 8.08, 0], pose: 'carPass' };
-  S.car3 = { pos: [-0.4, 1.28, 9.37], stand: [-2.1, 9.4], name: '뒷좌석', up: '차에서 내리기', at: [-0.4, 0, 9.3, 0], pose: 'carRear' };
-  S.car4 = { pos: [0.4, 1.28, 9.37], stand: [2.1, 9.4], name: '뒷좌석', up: '차에서 내리기', at: [0.4, 0, 9.3, 0], pose: 'carRear' };
+  S.car2 = { pos: carPt(0.45, 1.28, 0.15), stand: carXZ(2.1, 0.2), name: '조수석', up: '차에서 내리기', at: [...carPt(0.45, 0, 0.08), 0], pose: 'carPass' };
+  S.car3 = { pos: carPt(-0.4, 1.28, 1.37), stand: carXZ(-2.1, 1.4), name: '뒷좌석', up: '차에서 내리기', at: [...carPt(-0.4, 0, 1.3), 0], pose: 'carRear' };
+  S.car4 = { pos: carPt(0.4, 1.28, 1.37), stand: carXZ(2.1, 1.4), name: '뒷좌석', up: '차에서 내리기', at: [...carPt(0.4, 0, 1.3), 0], pose: 'carRear' };
   L.chairs.forEach(([x, z, yaw], i) => {
     const e = turn([x, z], yaw, 0, 0.15), a = turn([x, z], yaw, 0, 0.04);
     S['chair' + n(i)] = { pos: [e[0], 1.05, e[1]], stand: turn([x, z], yaw, 0, -0.8), yaw, name: '의자', up: '일어나기', at: [a[0], 0, a[1], yaw] };
@@ -283,16 +295,13 @@ SOLO.blocks = campBlocks(SOLO); SOLO.seats = SEAT;
 MULTI.blocks = campBlocks(MULTI); MULTI.seats = campSeats(MULTI);
 /* 지금 쓰는 배치표는 camp.js 의 camp() 로 읽는다 */
 export const CAMP = { solo: SOLO, multi: MULTI };
-/* 1인 캠핑의 걷기 충돌 (예전 이름 그대로 남겨 둔다) */
-export const BLOCKS = SOLO.blocks;
 
 export const EYE = 1.6, PR = 0.35;
 /* 텐트에서 자고 일어나는 시각 (아침 7시) */
 export const WAKE = 7 / 24;
-/* 장작 패기: 1인의 그루터기 위치, 서는 거리(그루터기에서 플레이어 쪽으로 1.2m — 방향은 E 를 누른 자리에서 정한다),
-   다음 장작을 집어 오는 장작더미, 내려다보는 각도, 시선 허용 범위(좌우·상하 rad)
-   멀티는 그루터기·장작더미 자리만 CAMP.multi 의 stump·pile 을 쓴다 */
-export const CHOP = { stump: [2.55, -1.95], dist: 1.2, pile: [1.85, -2.55], pitch: -0.64, look: [0.32, 0.22] };
+/* 장작 패기: 서는 거리(그루터기에서 플레이어 쪽으로 1.2m — 방향은 E 를 누른 자리에서 정한다),
+   내려다보는 각도, 시선 허용 범위(좌우·상하 rad). 그루터기·장작더미 자리는 캠프 배치표의 stump·pile */
+export const CHOP = { dist: 1.2, pitch: -0.64, look: [0.32, 0.22] };
 /* 장작 패기 게이지: 삼각형 속도(초당 막대 비율), 성공·대성공 구간 폭, 쪼개는 데 필요한 성공 횟수 */
 export const CHOP_GAUGE = { speed: 1.15, ok: 0.34, great: 0.08, hits: 3 };
 /* 부두 낚시

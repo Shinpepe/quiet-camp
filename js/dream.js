@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ctx, state, records, saveSettings, session } from './state.js';
-import { DREAM } from './data.js';
+import { DREAM, carPt } from './data.js';
 import { rnd, clamp, softTex, canvasTex, isTouch } from './util.js';
 import { terrainH } from './terrain.js';
 import { paramsAt } from './time.js';
@@ -42,7 +42,7 @@ import { updateHUD, startSleep } from './game.js';
 
 const V3 = THREE.Vector3;
 /* 멀티 꿈의 기준 자리: 트렁크 뒤에 선 사람의 눈. 모두의 하늘에 같은 운석이 떨어지도록 여기서 정면을 잡는다 */
-const ANCHOR = new V3(0, 1.6, 11.3);
+const ANCHOR = new V3(...carPt(0, 1.6, 3.3));
 /* 멀티 결과 카드는 순위를 읽을 시간만큼 조금 더 띄워 둔다 (초) */
 const MULTI_CARD = 3;
 /* 부딪힌 자리를 비추는 불빛의 처음 세기 · 떨어질 자리 고리의 반지름(m) · 그을린 자국 반지름 범위(m) */
