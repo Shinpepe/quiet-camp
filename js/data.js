@@ -66,7 +66,8 @@ export const ITEMS = {
 /* 동물 (animals.js) — 바라보기만. 다가가면 달아나고, 멀리서 사진(P)을 찍으면 기록된다
    bg: 나오는 장소 · hours: 나오는 시각 [[시작, 끝], …](시. 24 를 넘으면 다음 날 새벽까지) · max: 한꺼번에 몇 마리(오리는 한 가족)
    every: 나올지 살피는 간격 [최소, 최대](초) · alert: 이 거리 안에 사람이 오면 멈춰 바라본다 · flee: 이 거리 안이면 달아난다 (m)
-   photo: 사진 판정 반지름(m) — 프레임 높이 대비 ANIMAL.minShot 이상으로 잡혀야 기록된다 */
+   photo: 사진 판정 반지름(m) — 프레임 높이 대비 ANIMAL.minShot 이상으로 잡혀야 기록된다
+   far: 멀리서만 보이는 동물 — animals.js 가 아니라 whale.js 가 다룬다 (나오는 시각·간격·사진 반지름만 여기서 읽는다) */
 export const ANIMALS = {
   duck:     { name: '흰뺨검둥오리 가족', bg: 'lake',  hours: [[6, 18]],           max: 1, every: [50, 120],  alert: 13,  flee: 8,   photo: 0.35 },
   squirrel: { name: '다람쥐',           bg: 'lake',  hours: [[7, 18]],           max: 2, every: [25, 70],   alert: 7,   flee: 4,   photo: 0.16 },
@@ -74,11 +75,17 @@ export const ANIMALS = {
   fox:      { name: '여우',             bg: 'snow',  hours: [[5, 10], [16, 24]], max: 1, every: [70, 160],  alert: 18,  flee: 12,  photo: 0.35 },
   crab:     { name: '달랑게',           bg: 'beach', hours: [[0, 24]],           max: 3, every: [20, 50],   alert: 4.5, flee: 2.5, photo: 0.09 },
   turtle:   { name: '바다거북',         bg: 'beach', hours: [[19, 29]],          max: 1, every: [120, 260], alert: 7,   flee: 4,   photo: 0.5 },
+  whale:    { name: '혹등고래',         bg: 'beach', hours: [[6, 19]],           max: 1, every: [200, 420], alert: 0,   flee: 0,   photo: 5, far: true },
 };
 /* calm: 가만히 있는 사람과의 거리를 이만큼만 친다 · calmAfter: 모두 이만큼(초) 가만히 있으면 동물이 다가온다
    spawnMin: 사람에게서 이만큼 떨어져 나타난다 · gone: 모두에게서 이만큼 멀어지면 사라진다 · minShot: 사진에 잡혀야 하는 크기
    ik: 카메라에서 이 거리(m) 안의 동물만 지형 맞춤·다리 IK 를 돌린다 */
 export const ANIMAL = { calm: 0.55, calmAfter: 15, spawnMin: 20, gone: 32, minShot: 0.02, ik: 35 };
+/* 고래 (whale.js) — 해변 먼바다에 가끔 나타난다. 나오는 시각·간격은 ANIMALS.whale
+   size: 몸길이 범위(m) · dist: 캠프에서 물길 가운데까지 거리 범위(m) · spread: 좌우로 벗어나는 정도(m)
+   speed: 헤엄 빠르기(모형 단위/초 — 실제 빠르기는 몸집에 맞춰 커진다) · spout: 물기둥 높이(30m 고래 기준, m)
+   first: 캠핑을 시작하고 처음 나올 수 있기까지(초) */
+export const WHALE = { size: [27, 33], dist: [65, 100], spread: 25, speed: 2, spout: 11, first: [60, 150] };
 
 /* 캠핑 메모에 적힌 할 일. 1인은 조수석 담요 위, 멀티는 운전석·조수석 사이 가운데 팔걸이 위의 줄노트
    key: 읽음 기록(state.js 의 records.memoRead)에 남는 이름표 — 한 번 정하면 바꾸지 않는다

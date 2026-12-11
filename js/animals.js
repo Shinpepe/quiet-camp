@@ -10,6 +10,7 @@ import { sfxAt } from './audio.js';
 import { dreamOn } from './dream.js';
 import { onLife } from './life.js';
 import { treeHit } from './treegrid.js';
+import { whaleInView, whaleNet, whaleRecv } from './whale.js';
 
 /* ══ 동물: 바라보기만 ══
    흰뺨검둥오리 가족·다람쥐(숲) · 산토끼·여우(설산) · 달랑게·바다거북(해변). 나오는 시각·간격·경계 거리는 data.js 의 ANIMALS·ANIMAL.
@@ -32,7 +33,8 @@ import { treeHit } from './treegrid.js';
 const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t;
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const turnTo = (a, b, max) => a + clamp(wrapPI(b - a), -max, max);
-const KEYS = Object.keys(ANIMALS), ST = ['roam', 'rest', 'alert', 'flee', 'leave', 'act', 'in'];
+/* 멀리서만 보이는 동물(far — 고래)은 whale.js 가 다룬다 */
+const KEYS = Object.keys(ANIMALS).filter(k => !ANIMALS[k].far), ST = ['roam', 'rest', 'alert', 'flee', 'leave', 'act', 'in'];
 const hT = (x, z) => terrainH(x, z, ctx.W.cfg);
 
 /* net.js 가 채운다: peers() = 같은 장소에서 캠핑 중인 다른 사람 [{ x, z, still, loud }] */
@@ -1002,7 +1004,8 @@ function behindTree(c, a) {
 /* 사진에 잡히는 종 (기록은 남기지 않는다 — 뷰파인더의 초점 표시용).
    rect = 프레임의 NDC [왼쪽, 아래, 오른쪽, 위] (없으면 화면 거의 전체). 크기는 프레임 높이에 대해 잰다 */
 export function animalsInView(cam, rect) {
-  const got = new Set(); if (!A.on || !A.list.length) return got;
+  const got = new Set(); if (whaleInView(cam, rect)) got.add('whale');
+  if (!A.on || !A.list.length) return got;
   const r = rect || [-0.92, -0.92, 0.92, 0.92], fh = (r[3] - r[1]) / 2, tanH = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
   for (const a of A.list) {
     if (got.has(a.key) || (a.key === 'crab' && a.st === 'act' && a.t > 0.6) || a.R.position.y < WATER_Y - 0.4) continue;
@@ -1030,14 +1033,17 @@ export function animalPhoto(cam, rect) {
 /* ── 멀티 (net.js) ── 방장: [id, 종 번호, x, z, 방향, 상태 번호]. 동물이 없으면 빈 목록을 한 번만 보낸다 */
 export function animalPack() {
   if (!A.on || session.mode !== 'host' || !ctx.running) return null;
-  if (!A.list.length) { if (A.sentEmpty) return null; A.sentEmpty = true; return { bg: state.bg, a: [] }; }
+  /* w: 고래 (whale.js) — 떠 있는 동안에는 동물이 없어도 계속 보낸다 */
+  const w = whaleNet();
+  if (!A.list.length && !w) { if (A.sentEmpty) return null; A.sentEmpty = true; return { bg: state.bg, a: [], w: null }; }
   A.sentEmpty = false;
   const r = v => Math.round(v * 100) / 100;
-  return { bg: state.bg, a: A.list.map(a => [a.id, KEYS.indexOf(a.key), r(a.x), r(a.z), r(wrapPI(a.head)), ST.indexOf(a.st)]) };
+  return { bg: state.bg, a: A.list.map(a => [a.id, KEYS.indexOf(a.key), r(a.x), r(a.z), r(wrapPI(a.head)), ST.indexOf(a.st)]), w };
 }
 /* 친구: 받은 목록대로 만들고, 목록에서 빠진 것은 치운다 */
 export function animalRecv(d) {
   if (!A.on || !ctx.running || !d || d.bg !== state.bg || !Array.isArray(d.a)) return;
+  if ('w' in d) whaleRecv(d.w);
   const now = performance.now(), keep = new Set();
   for (const e of d.a.slice(0, 16)) {
     if (!Array.isArray(e) || e.length < 6 || !e.slice(0, 6).every(Number.isFinite)) continue;
@@ -1053,7 +1059,7 @@ export function animalRecv(d) {
 
 /* 콘솔 시험: spawnAnimal('fox') — 시각·화면 검사 없이 지금 장소에 한 마리 (1인·방장만) */
 if (typeof window !== 'undefined') window.spawnAnimal = key => {
-  if (!A.on || !ctx.running || session.mode === 'guest' || !Object.hasOwn(ANIMALS, key) || ANIMALS[key].bg !== state.bg) return null;
+  if (!A.on || !ctx.running || session.mode === 'guest' || !Object.hasOwn(ANIMALS, key) || ANIMALS[key].far || ANIMALS[key].bg !== state.bg) return null;
   return spawn(key, people(0), true) ? key : null;
 };
 onLife('reset', 'animals', resetAnimals);

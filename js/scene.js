@@ -19,6 +19,7 @@ import { buildDream, dreamOn } from './dream.js';
 import { attachAvatar } from './avatar.js';
 import { campForBuild, seatKind } from './camp.js';
 import { buildAnimals } from './animals.js';
+import { buildWhale } from './whale.js';
 
 const FINE = matchMedia('(pointer:fine)').matches;
 
@@ -373,6 +374,8 @@ export function buildScene(bgKey) {
   buildSnowman(cfg);
   /* 동물: 식생·유목·부두가 W.trees 에 들어간 뒤에 (다람쥐가 오갈 나무 줄기를 모으고, 이 장소 동물을 미리 만들어 둔다) */
   buildAnimals(cfg);
+  /* 고래: 해변이면 먼바다에 가끔 나타날 준비를 한다 (모형은 한 번만 만들어 씬마다 다시 쓴다) */
+  buildWhale(cfg);
   contactShadow(T.x, T.z + 0.1, T.w + 2.0, T.l + 2.2); L.chairs.forEach(([x, z]) => contactShadow(x, z, 1.3, 1.3, 0.7));
   contactShadow(L.table[0], L.table[1], 1.0, 1.0, 0.6); contactShadow(CAR.x, CAR.z + 0.05, 3.4, 6.4); contactShadow(L.fire[0], L.fire[1], 2.0, 2.0, 0.6);
   contactShadow(L.cooler[0], L.cooler[1], 1.0, 0.9, 0.6); contactShadow(L.pack[0], L.pack[1], 0.8, 0.8, 0.5);

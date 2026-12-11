@@ -110,7 +110,7 @@ function buildAvatar() {
   /* 손에 든 것: mount 는 몸 기준 방향(매 프레임 계산), grip 은 물건별 쥐는 자리 */
   const mount = new THREE.Group(), grip = new THREE.Group(); J.handR.add(mount); mount.add(grip);
   const A = { root, body, J, mat, hatG, mount, grip, cur: {}, curI: new V3(), hy: 0.93, bPos: new V3(), bRx: 0, yaw: 0, t: 0, ph: 0, v: 0, px: 0, pz: 0, dr: 0,
-    item: null, itemFresh: false, key: null, blendT: 0, placed: false, snap: true, jacket: null };
+    item: null, itemFresh: false, key: null, blendT: 0, placed: false, snap: true, jacket: null, off: new V3(), posKey: null };
   for (const k in J) A.cur[k] = new V3();
   return A;
 }
@@ -330,10 +330,18 @@ export function updateAvatar(A, S, dt) {
   for (const n in A.J) { const a = j[n] || Z, c = A.cur[n]; c.x += (a[0] - c.x) * k; c.y += (a[1] - c.y) * k; c.z += (a[2] - c.z) * k; A.J[n].rotation.set(c.x, c.y, c.z); }
   A.hy += (hipsY - A.hy) * k; A.J.hips.position.y = A.hy;
   A.bPos.lerp(_tv.set(0, by, bz), k); A.body.position.copy(A.bPos); A.bRx += (rx - A.bRx) * k; A.body.rotation.x = A.bRx;
-  /* 자리: 걸을 때는 그대로, 앉고 일어나는 동안에는 부드럽게 옮겨 간다 */
-  if (!A.placed) { A.root.position.set(tx, ty, tz); A.yaw = yaw; A.placed = true; }
-  else if (sp || A.blendT > 0) A.root.position.lerp(_tp.set(tx, ty, tz), 1 - Math.exp(-dt * 6));
-  else A.root.position.set(tx, ty, tz);
+  /* 자리: 몸이 놓이는 곳이 바뀌는 순간(앉기·일어나기·자리 옮기기·장작 패기 시작과 끝)의 어긋남(A.off)만 기억했다가
+     0.9초쯤에 걸쳐 줄여 나간다 — 몸은 언제나 "지금 자리 + 남은 어긋남"에 있다.
+     예전엔 목표를 따라가게(lerp) 해서, 전환 중에 걸으면 몸이 뒤처졌다가 전환이 끝나는 순간 한 번에 따라붙었다(순간이동처럼 보였다).
+     손에 든 것만 바뀔 때는 자리가 그대로라 관절만 부드럽게 바뀐다 */
+  const posKey = sp ? 'seat:' + seat : S.mode === 'chop' ? 'chop' : 'walk';
+  _tp.set(tx, ty, tz);
+  if (!A.placed) { A.root.position.copy(_tp); A.yaw = yaw; A.placed = true; A.off.set(0, 0, 0); A.posKey = posKey; }
+  else {
+    if (posKey !== A.posKey) { A.posKey = posKey; A.off.copy(A.root.position).sub(_tp); }
+    A.off.multiplyScalar(Math.exp(-dt * 6));
+    A.root.position.copy(_tp).add(A.off);
+  }
   A.root.rotation.y = A.yaw;
   /* 물건 방향: 손이 어떻게 돌아가 있든 몸 기준으로 ie 만큼 */
   if (I) {

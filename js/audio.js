@@ -709,7 +709,21 @@ function foghorn() { const t = AC.currentTime, p = panner(-160, 15, -70, 60, 800
 function snowSlide() { const t = AC.currentTime, out = farSrc(rnd(40, 120), 1.5, 20); burst(out, false, 'lowpass', 900, 1, 0.25, 0.14, 0.8, t, 300, 0.9); }
 function creak() { const t = AC.currentTime, pan = spanner(rnd(-0.4, 0.4)); burst(pan, false, 'lowpass', 350, 1, 0.08, 0.035, 0.3, t); tone(pan, 95, 70, 0.08, 0.02, 0.3, t); setTimeout(() => kill([pan]), 1000); }
 function ropeCreak() { const t = AC.currentTime, p = panner(DOCK.x - 0.5, 0.4, DOCK.z1 + 0.6, 1, 12, 1.5); tone(p, rnd(150, 200), rnd(110, 140), 0.12, 0.025, 0.35, t); burst(p, 'brown', 'lowpass', 600, 1, 0.1, 0.03, 0.4, t); setTimeout(() => kill([p]), 1200); }
-
+/* ── 고래 (whale.js): 먼바다의 숨소리 · 꼬리가 물에 들어가는 물보라.
+   고래 자리에서, 거리만큼 늦게(소리 빠르기 340m/s), 멀수록 고역이 깎인다. 다른 위치음보다 멀리까지 들리게 기준 거리를 크게 둔다 ── */
+export function whaleSound(kind, x, y, z, k) {
+  if (!AC || !ctx.camera) return;
+  const c = ctx.camera.position, d = Math.hypot(x - c.x, y - c.y, z - c.z), t = AC.currentTime + d / 340;
+  const p = panner(x, y, z, 30, 2000, 1), lp = filt('lowpass', Math.max(900, 6000 - d * 30)); lp.connect(p);
+  if (kind === 'blow') {
+    burst(lp, 'pink', 'lowpass', 1400, 0.7, 0.04, 0.5 * k, 2.2, t, 220, 2.0);
+    burst(lp, false, 'bandpass', 1700, 0.6, 0.03, 0.12 * k, 1.1, t);
+  } else {
+    burst(lp, 'brown', 'lowpass', 700, 1, 0.02, 0.45 * k, 1.6, t, 150, 1.6);
+    burst(lp, 'pink', 'bandpass', 2200, 0.7, 0.05, 0.12 * k, 1.4, t + 0.1, 900, 1.4);
+  }
+  setTimeout(() => kill([lp, p]), (d / 340 + 3) * 1000);
+}
 /* ── 매 프레임: 리스너, 불 게인, 물 위치, 바람, 새떼 ── */
 const GUST_K = { waves: 0.35, forest: 0.3, wind: 0.7 };
 export function updateAudio(dt) {
