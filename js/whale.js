@@ -401,7 +401,7 @@ export function buildWhale(cfg) {
 export function resetWhale() {
   end(); age.fill(1); alive = 0;
   if (K) { K.pg.attributes.aAge.needsUpdate = true; K.rings.forEach(r => { r.t = 9; r.m.visible = false; }); }
-  Wh.next = rnd(WHALE.first[0], WHALE.first[1]);
+  Wh.next = rnd(WHALE.first[0], WHALE.first[1]); Wh.id = 0;
 }
 /* 매 프레임 (main.js). 1인은 멈춘 동안 dt 0 */
 export function updateWhale(dt) {
@@ -440,8 +440,11 @@ export function whaleRecv(w) {
   if (!Wh.on || session.mode !== 'guest') return;
   if (!Array.isArray(w) || w.length < 6 || !w.slice(0, 6).every(Number.isFinite)) { if (Wh.active && Wh.t < Wh.dur - 4) end(); return; }
   const [id, t, sgn, cx, cz, S] = w;
+  /* 내 화면에서 이미 끝난 고래면 다시 띄우지 않는다 (방장보다 조금 먼저 끝났을 때) */
+  if (!Wh.active && Wh.id === id) return;
   if (!Wh.active || Wh.id !== id) begin({ id, sgn: sgn < 0 ? -1 : 1, cx, cz, S: clamp(S, 1, 3) }, t);
-  else if (Math.abs(Wh.t - t) > 1.5) Wh.t = t;
+  /* 시간을 맞출 때는 지난 프레임 비교값도 새로 잡는다 (숨·물보라가 한 번 더 나지 않게) */
+  else if (Math.abs(Wh.t - t) > 1.5) { Wh.t = t; Wh.first = true; Wh.blow = null; }
 }
 
 /* 콘솔 시험: spawnWhale() — 시각·간격 검사 없이 지금 고래를 띄운다 (해변, 1인·방장만) */
