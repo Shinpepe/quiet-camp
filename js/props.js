@@ -111,7 +111,7 @@ const naviTex = canvasTex(256, 128, (g, w, h) => {
 });
 naviTex.colorSpace = THREE.SRGBColorSpace;
 
-/* 조수석의 캠핑 메모: 크림색 줄노트에 손글씨 자국 몇 줄 (읽을 수 있는 글자는 memo.js 의 창에 있다) */
+/* 조수석의 캠핑 메모: 크림색 줄노트에 손글씨 자국 몇 줄 (읽을 수 있는 글자는 notebook.js 의 창에 있다) */
 const memoTex = canvasTex(256, 360, (g, w, h) => {
   g.fillStyle = '#efe6d1'; g.fillRect(0, 0, w, h);
   g.strokeStyle = 'rgba(70,104,150,.4)'; g.lineWidth = 1.5;

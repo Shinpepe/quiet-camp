@@ -47,7 +47,7 @@ export const state = { bg: bg0, time: time0, clock: TIME[time0].clock, item: nul
 
 /* 기록
    fish: 종 이름 → { best: 최고 크기(cm), count: 잡은 수, first: { bg: 장소 key, clock: 게임 속 시각 0..1 } | null }
-         물고기 도감(journal.js)이 이 값을 보여 준다.
+         물고기 도감(notebook.js)이 이 값을 보여 준다.
          예전 저장본은 최고 크기 숫자만 있었다 → 잡은 수 1, 처음 잡은 곳은 모름(null)으로 옮긴다
    chopBest: 장작 패기 최고 연속
    memoRead: 캠핑 메모에서 읽은 할 일 이름표 (data.js MEMO 의 key). 지금 장소의 메모에 여기 없는 줄이 있으면 안내를 띄운다

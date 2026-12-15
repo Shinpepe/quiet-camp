@@ -1,6 +1,6 @@
 import { ctx, state, records } from './state.js';
 import { BG, ANIMALS, PHOTO, ALBUM } from './data.js';
-import { savePhotos } from './albumdb.js';
+import { savePhotos } from './notebook.js';
 import { clamp, isTouch } from './util.js';
 import { clockLabel } from './time.js';
 import { sfx } from './audio.js';

@@ -85,7 +85,7 @@ export const ANIMALS = {
   whale:    { name: '혹등고래',         bg: 'beach', hours: [[6, 19]],           max: 1, every: [200, 420], alert: 0,   flee: 0,   photo: 5, far: true,
     ds: '꼬리를 들며 잠수하고, 가끔 수면 위로 솟구친다', hint: '낮에 먼바다를 오래 바라보자' },
 };
-/* 동물 도감 (album.js): at = 탁자 가운데에서 노트 자리 [x, z] · y = 상호작용 높이 · pages = 페이지 순서
+/* 동물 도감 (notebook.js): at = 탁자 가운데에서 노트 자리 [x, z] · y = 상호작용 높이 · pages = 페이지 순서
    카드 사진 (photo.js) — card: 크기(px) · quality: JPEG 품질 · room: 동물 크기의 몇 배 높이로 잘라 낼지
    minPx: 잘라 내는 최소 높이(px, 너무 확대해 흐려지지 않게) · full: 이보다 크게 잡히면 같은 크기로 친다 (1 = 프레임 높이를 꽉 채움) */
 export const ALBUM = { at: [-0.17, 0.15], y: 0.53,
