@@ -262,7 +262,7 @@ export function updateAvatar(A, S, dt) {
   const t = A.t, j = {};
   if (S.jacket !== A.jacket) { A.jacket = S.jacket; const g = GEAR.find(x => x.key === S.jacket) || GEAR.find(x => x.key === GEAR_DEFAULT.jacket); setJacket(A, g.tent); }
   /* 모르는 자리(버전이 다른 사람 등)면 서 있는 자세로 */
-  const seat = (S.mode === 'seated' || S.mode === 'memo' || S.mode === 'sleep') ? S.seat : null, an = seat ? anchor(seat) : null, sp = an && SEATP[poseOf(seat)];
+  const seat = (S.mode === 'seated' || S.mode === 'memo' || S.mode === 'album' || S.mode === 'sleep') ? S.seat : null, an = seat ? anchor(seat) : null, sp = an && SEATP[poseOf(seat)];
   /* 자세 묶음이 바뀌면(앉기·일어나기·장작 패기 시작과 끝·손에 든 것) 0.9초 동안 천천히 옮겨 간다 */
   const key = (sp ? seat : S.mode === 'chop' ? 'chop' : 'walk') + ':' + (S.item || '');
   if (key !== A.key) { A.key = key; A.blendT = 0.9; }

@@ -12,6 +12,7 @@ import { initAudio, resumeAudio, setVolume, startAmbience, stopAmbience, sfx, se
 import { startChop, chopEye, chopYaw, chopPress, requestChopStop, resetChop, chopHooks, chopStats } from './chop.js';
 import { beginFish, stopFish, resetFish, fishPress, fishActive, fishBusy, fishHint, fishHooks, fishCount } from './fish.js';
 import { showJournal, hideJournal, journalHooks, prewarmJournal } from './journal.js';
+import { showAlbum, hideAlbum, albumPage, albumHooks } from './album.js';
 import { gaugeHide, toast, guide } from './gauge.js';
 import { showMemo, hideMemo, memoHooks } from './memo.js';
 import { snowRolling, snowSpeed, rollBlocked, snowStartable, startSnowball, rollAct, rollLabel, snowHooks } from './snowman.js';
@@ -48,7 +49,7 @@ export const isNightClock = c => c < 0.22 || c > 0.8;
 const TRUNK = Object.keys(ITEMS).filter(k => ITEMS[k].trunk !== false), NITEMS = TRUNK.length;
 const inTrunk = k => !!k && ITEMS[k].trunk !== false;
 /* 화면을 덮는 창(트렁크·도감·메모)이 열려 있는지 */
-const inModal = () => state.mode === 'trunk' || state.mode === 'journal' || state.mode === 'memo';
+const inModal = () => state.mode === 'trunk' || state.mode === 'journal' || state.mode === 'album' || state.mode === 'memo';
 
 /* 지오메트리·재질을 GPU 에서 해제한다. 텍스처(softTex 등)는 여러 곳이 공유하므로 건드리지 않는다 */
 function disposeTree(root) {
@@ -129,6 +130,7 @@ export function bindInput() {
   beachHooks.share = () => netShare('parasol');
   snowHooks.fx = (op, p) => netFx('snow', Object.assign({ op }, p));
   journalHooks.close = closeJournal;
+  albumHooks.close = closeAlbum;
   memoHooks.close = closeMemo;
   /* 카메라를 든 동안 손에 든 것은 숨긴다 (렌즈 앞을 가리지 않게) */
   photoHooks.changed = on => { ctx.hand.visible = !on && state.mode !== 'chop'; anim.holding = false; anim.lastTargetId = undefined; updateHUD(); };
@@ -154,6 +156,7 @@ export function bindInput() {
     }
     if (e.code === 'Space' && timingMode()) { e.preventDefault(); timingPress(); return; }
     if (e.code === 'Escape' && inModal()) { closeModal(); return; }
+    if (state.mode === 'album' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); albumPage(e.code === 'ArrowLeft' ? -1 : 1); return; }
     /* 홀덤 자리: F·C·R·H·1~4·↑↓·Backspace, Space 누르고 있기 = 들춰 보기 */
     if (pokerKey(e.code)) { e.preventDefault(); return; }
     if (e.code === 'KeyE') interact();
@@ -384,6 +387,7 @@ export function interact() {
   if (cam.t < 1 || ctx.paused || state.mode === 'sleep') return;
   if (state.mode === 'trunk') { closeTrunk(); return; }
   if (state.mode === 'journal') { closeJournal(); return; }
+  if (state.mode === 'album') { closeAlbum(); return; }
   if (state.mode === 'memo') { closeMemo(); return; }
   if (state.mode === 'chop') { requestChopStop(); return; }
   /* 물고기와 씨름하거나 들어 올린 동안에는 일어나지 않는다 */
@@ -446,6 +450,9 @@ function closeTrunk() { if (state.mode !== 'trunk') return; state.mode = 'walk';
 /* ── 물고기 도감: 부두 끝 태클 상자 위의 노트. 열고 닫을 때 종이가 스치는 부드러운 소리(천 스침 소리를 함께 쓴다) ── */
 export function openJournal() { state.mode = 'journal'; anim.holding = false; showJournal(); sfx('rodUp'); if (!isTouch) document.exitPointerLock(); updateHUD(); }
 function closeJournal() { if (state.mode !== 'journal') return; state.mode = 'walk'; hideJournal(); sfx('rodUp'); lock(); updateHUD(); }
+/* ── 동물 도감: 탁자 위의 초록 노트. 의자에 앉아서 열었으면 닫은 뒤에도 앉아 있다 (state.seat 를 그대로 둔다) ── */
+export function openAlbum() { state.mode = 'album'; anim.holding = false; showAlbum(state.bg); sfx('rodUp'); if (!isTouch) document.exitPointerLock(); updateHUD(); }
+function closeAlbum() { if (state.mode !== 'album') return; state.mode = state.seat ? 'seated' : 'walk'; hideAlbum(); sfx('rodUp'); lock(); updateHUD(); }
 
 /* ── 캠핑 메모: 조수석 담요 위의 줄노트. 운전석에서만 열 수 있고, 닫으면 다시 운전석에 앉은 채로 돌아온다.
    열면 지금 장소 메모에 적힌 줄의 이름표를 "읽음"으로 남긴다 (state.js records.memoRead) ── */
@@ -458,7 +465,7 @@ export function openMemo() {
 }
 function closeMemo() { if (state.mode !== 'memo') return; state.mode = 'seated'; hideMemo(); sfx('rodUp'); lock(); updateHUD(); }
 /* ESC 로 닫기: 지금 열린 창을 닫는다 */
-function closeModal() { if (state.mode === 'trunk') closeTrunk(); else if (state.mode === 'journal') closeJournal(); else closeMemo(); }
+function closeModal() { if (state.mode === 'trunk') closeTrunk(); else if (state.mode === 'journal') closeJournal(); else if (state.mode === 'album') closeAlbum(); else closeMemo(); }
 
 /* ── 안내: 소식 자리에 거둘 때까지 떠 있는 한 줄 ──
    꿈속이면 꿈의 안내("차 트렁크를 확인해 보자")가 우선이다.
@@ -679,6 +686,7 @@ export function startNap(bed, dream) {
 function settleForNap() {
   if (state.mode === 'trunk') $('#trunk').classList.remove('on');
   else if (state.mode === 'journal') hideJournal();
+  else if (state.mode === 'album') hideAlbum();
   else if (state.mode === 'memo') hideMemo();
   else if (state.mode === 'chop') resetChop();
   if (fishActive() || state.seat === 'dock') resetFish();
@@ -824,7 +832,7 @@ export function renderMenu() {
   const bl = $('#bgList'); bl.innerHTML = '';
   Object.values(BG).forEach(b => { const d = document.createElement('div'); d.className = 'opt' + (state.bg === b.key ? ' sel' : ''); d.innerHTML = `<div class="ic">${b.ic}</div><div class="nm">${b.name}</div>`; d.onclick = () => { if (state.bg === b.key) return; sfx('ui'); state.bg = b.key; saveSettings(); renderMenu(); previewRebuild(); netRoom(); }; bl.append(d); });
   const tl = $('#timeList'); tl.innerHTML = '';
-  Object.values(TIME).forEach(t => { const d = document.createElement('div'); d.className = 'chip' + (state.time === t.key ? ' sel' : ''); d.innerHTML = `<span class="ic">${t.ic}</span>${t.name}`; d.onclick = () => { sfx('ui'); state.time = t.key; state.clock = t.clock; saveSettings(); renderMenu(); const W = ctx.W; if (W.tm) { W.fireLit = W.tm.stars > 0.1; W.lanternLit = W.tm.lantern > 0.5; W.tentLampLit = W.tm.tentLamp > 0.5; } if (!ctx.running) menuAmbience(state.bg); netRoom(); }; tl.append(d); });
+  Object.values(TIME).forEach(t => { const d = document.createElement('div'); d.className = 'chip' + (state.time === t.key ? ' sel' : ''); d.innerHTML = `<span class="ic">${t.ic}</span>${t.name}`; d.onclick = () => { sfx('ui'); state.time = t.key; resetClock(); saveSettings(); renderMenu(); const W = ctx.W; if (W.tm) { W.fireLit = W.tm.stars > 0.1; W.lanternLit = W.tm.lantern > 0.5; W.tentLampLit = W.tm.tentLamp > 0.5; } if (!ctx.running) menuAmbience(state.bg); netRoom(); }; tl.append(d); });
   const gear = (id, kind, prop, def = kind) => {
     const box = $('#' + id); if (!box) return; box.innerHTML = '';
     /* 친구는 방장의 차·텐트 색을 보여 준다 (session.gear). 재킷은 언제나 내 것 */
@@ -911,6 +919,13 @@ export function startGame(fromHost) {
   if (sceneReady(state.bg)) setTimeout(() => { if (sceneReady(state.bg)) { resetSceneForStart(); begin(); } else buildWithLoading(begin); }, 520);
   else setTimeout(() => buildWithLoading(begin), 700);
 }
+/* 시계를 메뉴에서 고른 시작 시각으로 되돌리고 하늘·주변광도 바로 맞춘다.
+   친구는 방장의 시계를 따르므로 건드리지 않는다 (나갈 때 netLeave 가 되돌린다) */
+function resetClock() {
+  if (session.mode === 'guest') return;
+  state.clock = TIME[state.time].clock;
+  if (ctx.W.tm) { paramsAt(state.clock, ctx.W.tm); applyTime(); rebakeEnv(); }
+}
 /* 게임 화면을 정리하고 메뉴 상태로 돌아간다: 잠자기 페이드·꿈·꽂아 둔 스파클라·장작 패기·낚시·열린 창을 정리하고, 자리는 운전석으로 되돌린다
    (자리가 'dock' 으로 남아 있으면 메뉴 프리뷰에서 밧줄 삐걱 소리가 난다). 맡겨 둔 물건도 버린다.
    장소 바꾸기·캠핑장 나가기, 그리고 방장이 메뉴로 갔을 때(net.js → toLobby) 쓴다 */
@@ -918,8 +933,9 @@ export function exitGame() {
   exitPhoto(true);
   startGen++; starting = false;
   hidePause(); ctx.running = false; if (document.pointerLockElement) document.exitPointerLock();
+  resetClock();   // runLife('reset') 이 불·랜턴을 새 시각 기준으로 맞추도록 먼저
   endSleepUI(); sleep.wait = false; sleep.bed = 'bed'; state.mode = 'seated'; state.seat = 'car'; stashed = null; putBack(); runLife('reset');
-  $('#hud').classList.remove('on'); $('#trunk').classList.remove('on'); hideJournal(); hideMemo(); guideReady = false; guide(null); pokerReset(true);
+  $('#hud').classList.remove('on'); $('#trunk').classList.remove('on'); hideJournal(); hideAlbum(); hideMemo(); guideReady = false; guide(null); pokerReset(true);
   $('#fade').style.opacity = 0;
   stopAmbience(); setIndoor(false); setVolume(settings.vol); menuAmbience(state.bg); ctx.hand.visible = false; hideJoy();
 }

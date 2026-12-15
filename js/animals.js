@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ctx, state, records, saveSettings, session } from './state.js';
-import { ANIMALS, ANIMAL } from './data.js';
+import { ANIMALS, ANIMAL, ALBUM } from './data.js';
 import { smoothM, shadowTex, clamp, wrapPI, rnd, josa } from './util.js';
 import { terrainH, WATER_Y, shoreOff } from './terrain.js';
 import { blocks } from './camp.js';
@@ -1001,34 +1001,40 @@ function behindTree(c, a) {
   }
   return false;
 }
-/* 사진에 잡히는 종 (기록은 남기지 않는다 — 뷰파인더의 초점 표시용).
-   rect = 프레임의 NDC [왼쪽, 아래, 오른쪽, 위] (없으면 화면 거의 전체). 크기는 프레임 높이에 대해 잰다 */
+/* 사진에 잡히는 종 → { s, x, y } (기록은 남기지 않는다 — 뷰파인더의 초점 표시에도 쓴다). 같은 종이 여럿이면 가장 크게 잡힌 것.
+   rect = 프레임의 NDC [왼쪽, 아래, 오른쪽, 위] (없으면 화면 거의 전체).
+   s: 크기 — 프레임 높이의 절반에 대한 판정 반지름 (고래는 장면 점수를 곱한 값) · c: 카드에서 잘라 낼 기준 크기 · x·y: 프레임 안 자리 0..1 (왼쪽 위가 0) */
 export function animalsInView(cam, rect) {
-  const got = new Set(); if (whaleInView(cam, rect)) got.add('whale');
+  const got = new Map(), r = rect || [-0.92, -0.92, 0.92, 0.92], fh = (r[3] - r[1]) / 2, tanH = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+  /* 고래: 크기·장면 점수·자리는 whale.js 가 정한다 */
+  const wh = whaleInView(cam, rect); if (wh) got.set('whale', wh);
   if (!A.on || !A.list.length) return got;
-  const r = rect || [-0.92, -0.92, 0.92, 0.92], fh = (r[3] - r[1]) / 2, tanH = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
   for (const a of A.list) {
-    if (got.has(a.key) || (a.key === 'crab' && a.st === 'act' && a.t > 0.6) || a.R.position.y < WATER_Y - 0.4) continue;
+    if ((a.key === 'crab' && a.st === 'act' && a.t > 0.6) || a.R.position.y < WATER_Y - 0.4) continue;
     _v.set(a.x, a.R.position.y + a.S.cy * a.R.scale.y, a.z);
     const d = _v.distanceTo(cam.position); if (d < 0.5) continue;
-    if (a.C.photo / (d * tanH * fh) < ANIMAL.minShot || behindTree(cam.position, a)) continue;
+    const size = a.C.photo / (d * tanH * fh), s = Math.min(ALBUM.full, size), old = got.get(a.key);
+    if (size < ANIMAL.minShot || (old && old.s >= s) || behindTree(cam.position, a)) continue;
     _v.project(cam); if (_v.z > 1 || _v.x < r[0] || _v.x > r[2] || _v.y < r[1] || _v.y > r[3]) continue;
-    got.add(a.key);
+    got.set(a.key, { s, c: s, x: (_v.x - r[0]) / (r[2] - r[0]), y: (r[3] - _v.y) / (r[3] - r[1]) });
   }
   return got;
 }
-/* 찍었을 때: 잡힌 종을 records.animals 에 남기고 소식에 덧붙일 글을 돌려준다 (없으면 '') */
+/* 찍었을 때: 잡힌 종을 records.animals 에 남긴다.
+   shots: 도감 카드에 쓸 [{ k, s, x, y }] · note(up): 소식에 덧붙일 글 (up = 도감 사진이 새로 붙은 종) */
 export function animalPhoto(cam, rect) {
-  const got = animalsInView(cam, rect); if (!got.size) return '';
-  const firsts = [], names = [];
-  got.forEach(k => {
+  const got = animalsInView(cam, rect), firsts = [], names = [], shots = [];
+  if (!got.size) return { shots, note: () => '' };
+  got.forEach((p, k) => {
     const r = records.animals[k], n = ANIMALS[k].name;
     if (!r) { records.animals[k] = { n: 1, first: { bg: state.bg, clock: state.clock } }; firsts.push(n); }
     else r.n = Math.min(99999, r.n + 1);
-    names.push(n);
+    names.push(n); shots.push({ k, ...p });
   });
   saveSettings();
-  return firsts.length ? `${josa(firsts.join(', '), '을', '를')} 처음 사진에 담았다` : `${josa(names.join(', '), '을', '를')} 사진에 담았다`;
+  return { shots, note: up => firsts.length ? `처음 찍은 ${josa(firsts.join(', '), '을', '를')} 탁자 위 도감에 담았다`
+    : up.length ? `도감에 ${up.map(k => ANIMALS[k].name).join(', ')} 사진을 새로 붙였다`
+    : `${josa(names.join(', '), '을', '를')} 사진에 담았다` };
 }
 /* ── 멀티 (net.js) ── 방장: [id, 종 번호, x, z, 방향, 상태 번호]. 동물이 없으면 빈 목록을 한 번만 보낸다 */
 export function animalPack() {

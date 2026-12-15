@@ -68,15 +68,29 @@ export const ITEMS = {
    every: 나올지 살피는 간격 [최소, 최대](초) · alert: 이 거리 안에 사람이 오면 멈춰 바라본다 · flee: 이 거리 안이면 달아난다 (m)
    photo: 사진 판정 반지름(m) — 프레임 높이 대비 ANIMAL.minShot 이상으로 잡혀야 기록된다
    far: 멀리서만 보이는 동물 — animals.js 가 아니라 whale.js 가 다룬다 (나오는 시각·간격·사진 반지름만 여기서 읽는다) */
+/* ds: 도감에 적히는 설명 · hint: 아직 못 찍었을 때 도감에 보이는 힌트 */
 export const ANIMALS = {
-  duck:     { name: '흰뺨검둥오리 가족', bg: 'lake',  hours: [[6, 18]],           max: 1, every: [50, 120],  alert: 13,  flee: 8,   photo: 0.35 },
-  squirrel: { name: '다람쥐',           bg: 'lake',  hours: [[7, 18]],           max: 2, every: [25, 70],   alert: 7,   flee: 4,   photo: 0.16 },
-  hare:     { name: '산토끼',           bg: 'snow',  hours: [[5, 10], [16, 22]], max: 2, every: [35, 90],   alert: 14,  flee: 9,   photo: 0.2 },
-  fox:      { name: '여우',             bg: 'snow',  hours: [[5, 10], [16, 24]], max: 1, every: [70, 160],  alert: 18,  flee: 12,  photo: 0.35 },
-  crab:     { name: '달랑게',           bg: 'beach', hours: [[0, 24]],           max: 3, every: [20, 50],   alert: 4.5, flee: 2.5, photo: 0.09 },
-  turtle:   { name: '바다거북',         bg: 'beach', hours: [[19, 29]],          max: 1, every: [120, 260], alert: 7,   flee: 4,   photo: 0.5 },
-  whale:    { name: '혹등고래',         bg: 'beach', hours: [[6, 19]],           max: 1, every: [200, 420], alert: 0,   flee: 0,   photo: 5, far: true },
+  duck:     { name: '흰뺨검둥오리 가족', bg: 'lake',  hours: [[6, 18]],           max: 1, every: [50, 120],  alert: 13,  flee: 8,   photo: 0.35,
+    ds: '어미가 지나간 길을 새끼들이 한 줄로 따라간다', hint: '낮에 호수 위를 떠다닌다' },
+  squirrel: { name: '다람쥐',           bg: 'lake',  hours: [[7, 18]],           max: 2, every: [25, 70],   alert: 7,   flee: 4,   photo: 0.16,
+    ds: '등에 줄무늬가 있고 꼬리가 복슬복슬하다', hint: '낮에 나무 사이를 바쁘게 오간다' },
+  hare:     { name: '산토끼',           bg: 'snow',  hours: [[5, 10], [16, 22]], max: 2, every: [35, 90],   alert: 14,  flee: 9,   photo: 0.2,
+    ds: '겨울털이 하얗고 귀 끝만 검다', hint: '아침과 저녁에 눈밭으로 나온다' },
+  fox:      { name: '여우',             bg: 'snow',  hours: [[5, 10], [16, 24]], max: 1, every: [70, 160],  alert: 18,  flee: 12,  photo: 0.35,
+    ds: '눈 밑의 소리를 듣고 높이 뛰어올라 덮친다', hint: '아침과 저녁에 눈밭을 돌아다닌다. 겁이 많다' },
+  crab:     { name: '달랑게',           bg: 'beach', hours: [[0, 24]],           max: 3, every: [20, 50],   alert: 4.5, flee: 2.5, photo: 0.09,
+    ds: '한쪽 집게가 더 크고 옆으로 달린다', hint: '물가 모래밭을 잘 살펴보자. 아주 작다' },
+  turtle:   { name: '바다거북',         bg: 'beach', hours: [[19, 29]],          max: 1, every: [120, 260], alert: 7,   flee: 4,   photo: 0.5,
+    ds: '모래를 파고 나면 다시 바다로 돌아간다', hint: '해가 진 뒤 바다에서 올라온다' },
+  whale:    { name: '혹등고래',         bg: 'beach', hours: [[6, 19]],           max: 1, every: [200, 420], alert: 0,   flee: 0,   photo: 5, far: true,
+    ds: '꼬리를 들며 잠수하고, 가끔 수면 위로 솟구친다', hint: '낮에 먼바다를 오래 바라보자' },
 };
+/* 동물 도감 (album.js): at = 탁자 가운데에서 노트 자리 [x, z] · y = 상호작용 높이 · pages = 페이지 순서
+   카드 사진 (photo.js) — card: 크기(px) · quality: JPEG 품질 · room: 동물 크기의 몇 배 높이로 잘라 낼지
+   minPx: 잘라 내는 최소 높이(px, 너무 확대해 흐려지지 않게) · full: 이보다 크게 잡히면 같은 크기로 친다 (1 = 프레임 높이를 꽉 채움) */
+export const ALBUM = { at: [-0.17, 0.15], y: 0.53,
+  card: [480, 320], quality: 0.82, room: 3, minPx: 240, full: 0.7,
+  pages: [{ bg: 'beach', name: '해변' }, { bg: 'lake', name: '숲' }, { bg: 'snow', name: '설산' }] };
 /* calm: 가만히 있는 사람과의 거리를 이만큼만 친다 · calmAfter: 모두 이만큼(초) 가만히 있으면 동물이 다가온다
    spawnMin: 사람에게서 이만큼 떨어져 나타난다 · gone: 모두에게서 이만큼 멀어지면 사라진다 · minShot: 사진에 잡혀야 하는 크기
    ik: 카메라에서 이 거리(m) 안의 동물만 지형 맞춤·다리 IK 를 돌린다 */
@@ -84,9 +98,10 @@ export const ANIMAL = { calm: 0.55, calmAfter: 15, spawnMin: 20, gone: 32, minSh
 /* 고래 (whale.js) — 해변 먼바다에 가끔 나타난다. 나오는 시각·간격은 ANIMALS.whale
    size: 몸길이 범위(m) · dist: 캠프에서 물길 가운데까지 거리 범위(m) · spread: 좌우로 벗어나는 정도(m)
    speed: 헤엄 빠르기(모형 단위/초 — 실제 빠르기는 몸집에 맞춰 커진다) · spout: 물기둥 높이(30m 고래 기준, m)
-   first: 캠핑을 시작하고 처음 나올 수 있기까지(초) */
-export const WHALE = { size: [27, 33], dist: [65, 100], spread: 25, speed: 2, spout: 11, first: [60, 150] };
-
+   first: 캠핑을 시작하고 처음 나올 수 있기까지(초)
+   breach: 브리칭 — chance 나올 때마다 솟구칠 확률 · high 몸 가운데가 솟는 높이(30m 고래 기준, m) · roll 떨어질 때까지 도는 각도(°) · rate 움직임 빠르기(1 = 실제 중력) */
+export const WHALE = { size: [27, 33], dist: [65, 100], spread: 25, speed: 2, spout: 11, first: [60, 150],
+  breach: { chance: 0.35, high: 6, roll: 140, rate: 0.75 } };
 /* 캠핑 메모에 적힌 할 일. 1인은 조수석 담요 위, 멀티는 운전석·조수석 사이 가운데 팔걸이 위의 줄노트
    key: 읽음 기록(state.js 의 records.memoRead)에 남는 이름표 — 한 번 정하면 바꾸지 않는다
    only: 이 장소에서만 메모에 적힌다 (없으면 모든 장소)

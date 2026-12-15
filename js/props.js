@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ctx, state, session } from './state.js';
-import { GEAR, GEAR_DEFAULT, ROAST, carPt } from './data.js';
+import { GEAR, GEAR_DEFAULT, ROAST, carPt, ALBUM } from './data.js';
 import { rnd, fbm, smooth, std, smoothM, METAL, shadowed, bar, jitter, softTex, shadowTex, canvasTex, NOISE_GLSL, stream } from './util.js';
 import { terrainH } from './terrain.js';
 import { tex, T } from './textures.js';
@@ -296,12 +296,27 @@ export function makeChair() {
   g.add(bar([-0.29, 0.02, -0.26], [0.29, 0.02, -0.26], 0.015, frame)); g.add(bar([-0.29, 0.02, 0.26], [0.29, 0.02, 0.26], 0.015, frame)); g.add(bar([-0.29, 1.06, 0.38], [0.29, 1.06, 0.38], 0.015, frame)); g.add(bar([-0.29, 0.46, -0.25], [0.29, 0.46, -0.25], 0.012, frame)); g.add(bar([-0.29, 0.46, 0.25], [0.29, 0.46, 0.25], 0.012, frame));
   return shadowed(g);
 }
+/* ── 동물 도감: 탁자 위의 초록 표지 노트. 고무 밴드를 둘렀고 폴라로이드 한 장이 삐져나와 있다. 원점 = 바닥 가운데 ── */
+function makeAlbumBook() {
+  const g = new THREE.Group(), cover = smoothM(0x3f5a3c, { roughness: 0.8 }), paper = smoothM(0xe8e0cc, { roughness: 0.95 });
+  const part = (w, h, d, m, x, y, z, p = g) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); p.add(b); return b; };
+  part(0.15, 0.003, 0.2, cover, 0, 0.0015, 0);
+  part(0.143, 0.014, 0.193, paper, 0, 0.01, 0);
+  part(0.15, 0.003, 0.2, cover, 0, 0.0185, 0);
+  part(0.006, 0.021, 0.202, smoothM(0x1e1e1e, { roughness: 0.6 }), 0.055, 0.0105, 0);
+  part(0.07, 0.0008, 0.032, paper, -0.015, 0.0203, -0.03);          // 표지 이름표
+  const ph = new THREE.Group(); ph.position.set(-0.03, 0.011, -0.112); ph.rotation.y = 0.22; g.add(ph);
+  part(0.052, 0.001, 0.062, smoothM(0xf4f1ea, { roughness: 0.7 }), 0, 0, 0, ph);
+  part(0.043, 0.0006, 0.04, smoothM(0x6f93a8, { roughness: 0.4 }), 0, 0.0007, -0.006, ph);
+  return g;
+}
 export function makeTable() {
   const W = ctx.W, g = new THREE.Group(), frame = METAL(), R = stream('table');
   for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 0.1), wood(new THREE.Color(0x7a5636).multiplyScalar(R.rnd(0.9, 1.08)), 2, 0.5)); s.position.set(0, 0.5, -0.24 + i * 0.12); g.add(s); }
   [-0.26, 0.26].forEach(x => { g.add(bar([x, 0, -0.22], [x, 0.485, 0.22], 0.012, frame)); g.add(bar([x, 0, 0.22], [x, 0.485, -0.22], 0.012, frame)); });
   g.add(bar([-0.26, 0.24, 0], [0.26, 0.24, 0], 0.012, frame));
   const lamp = makeLantern(W.lanternLit); lamp.position.set(0.05, 0.515, 0); g.add(lamp); W.lanternObj = lamp;
+  const book = makeAlbumBook(); book.position.set(ALBUM.at[0], 0.515, ALBUM.at[1]); book.rotation.y = 0.25; g.add(book);
   return shadowed(g);
 }
 export function makeFire() {

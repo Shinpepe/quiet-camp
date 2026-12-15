@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ctx, state, settings, session } from './state.js';
-import { BG, ITEMS, CAR, carPt } from './data.js';
+import { BG, ITEMS, CAR, carPt, ALBUM } from './data.js';
 import { rnd, smooth, std, shadowed, softTex, canvasTex, NOISE_GLSL, SKY_GLSL, FOG, stream } from './util.js';
 import { makeGround, makeWater, terrainH, bakeHeightMap, bakeShoreTex, waterEdge } from './terrain.js';
 import { makeVegetation } from './vegetation.js';
@@ -10,7 +10,7 @@ import { buildFish } from './fish.js';
 import { buildChop } from './chop.js';
 import { paramsAt, sunDirAt } from './time.js';
 /* 상호작용(W.interact)의 act 가 부르는 함수들. game.js 도 이 파일을 불러오지만, 서로 실행 중에만 부르므로 순환해도 괜찮다 */
-import { openTrunk, toggleFire, toggleLamp, startSleep, beginChop, startFishing, sitDown, openJournal, openMemo, useCooler, lieDown, sitPoker } from './game.js';
+import { openTrunk, toggleFire, toggleLamp, startSleep, beginChop, startFishing, sitDown, openJournal, openMemo, openAlbum, useCooler, lieDown, sitPoker } from './game.js';
 import { buildPoker } from './cards.js';
 import { buildSnowman } from './snowman.js';
 import { buildBeach, toggleParasol, parasolOpen, onMat } from './beach.js';
@@ -432,6 +432,8 @@ export function buildScene(bgKey) {
     { id: 'stump',    pos: [L.stump[0], 0.4, L.stump[1]],   r: 1.7, hit: 0.32, from: ['walk'], label: () => '장작 패기', act: beginChop },
     { id: 'cooler',   pos: [L.cooler[0], 0.3, L.cooler[1]], r: 1.8, hit: 0.32, from: ['walk'], label: () => state.item === 'marsh' ? '꼬치 넣기' : '마시멜로 꺼내기', act: useCooler },
     { id: 'lantern',  pos: [L.table[0] + 0.05, 0.6, L.table[1]], r: 1.8, hit: 0.22, from: ['walk', ...chairs], label: () => W.lanternLit ? '랜턴 끄기' : '랜턴 켜기', act: () => toggleLamp('lantern') },
+    /* 동물 도감: 서서, 또는 1.8m 안의 의자에 앉아서 (멀티는 탁자 바로 옆 의자만 닿는다) */
+    { id: 'album',    pos: [L.table[0] + ALBUM.at[0], ALBUM.y, L.table[1] + ALBUM.at[1]], r: 1.8, hit: 0.14, from: ['walk', ...chairs], label: () => '동물 도감 펼치기', tap: '도감 보기', act: openAlbum },
     { id: 'tentLamp', pos: [T.x + T.lamp[0], 0.1, T.z + T.lamp[1]], r: 1.8, hit: 0.18, from: [...tents, ...beds], label: () => W.tentLampLit ? '랜턴 끄기' : '랜턴 켜기', act: () => toggleLamp('tentLamp') },
     /* 침낭: 텐트 자리마다 자기 앞의 침낭 */
     ...beds.map((id, i) => ({ id, pos: [T.x + T.bags[i], 0.25, T.z + 0.05], r: 1.8, hit: 0.5, from: [tents[i]], label: () => dreamOn() && session.mode === 'solo' ? '꿈에서 깨기' : '침낭에 눕기', act: startSleep })),

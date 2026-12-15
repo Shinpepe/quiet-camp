@@ -178,7 +178,38 @@ function updateMarsh(W, ud, dt) {
 
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; const W = ctx.W, scene = ctx.scene;
+  /* 가려진 동안 bgTick 이 last 를 앞서 옮겨 두었을 수 있어 음수를 막는다 */
+  const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
+  frame(dt, true);
+}
+
+/* ── 가려진 탭 (멀티) ──
+   브라우저는 가려진 탭의 requestAnimationFrame 을 멈춘다. 그대로 두면 방장의 시계·동물·홀덤이 모두 멈추므로,
+   Worker 타이머(가려져도 느려지지 않는다)로 그리기만 뺀 계산을 이어 간다. 한 걸음은 평소 최댓값인 0.05초로 나눈다 */
+let bgWorker = null, bgTimer = null;
+function bgTick() {
+  if (!document.hidden || session.mode === 'solo') return;
+  const now = performance.now();
+  let rest = Math.min(2, (now - last) / 1000); last = now;
+  while (rest > 0.001) { const dt = Math.min(0.05, rest); rest -= dt; frame(dt, false); }
+}
+function bgRun(on) {
+  clearInterval(bgTimer); bgTimer = null;
+  if (on && !bgWorker) {
+    try {
+      const src = 'let t=0;onmessage=e=>{clearInterval(t);if(e.data)t=setInterval(()=>postMessage(0),100);};';
+      bgWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      bgWorker.onmessage = bgTick;
+    } catch (e) { bgWorker = null; }
+  }
+  if (bgWorker) bgWorker.postMessage(on);
+  else if (on) bgTimer = setInterval(bgTick, 100);
+}
+document.addEventListener('visibilitychange', () => bgRun(document.hidden));
+
+/* 한 프레임. draw = false 면 계산만 하고 그리지 않는다 */
+function frame(dt, draw) {
+  const W = ctx.W, scene = ctx.scene;
   /* 씬이 없거나 사전 컴파일 중에는 그리지 않는다 (로딩 화면이 덮고 있다) */
   if (!scene || ctx.compiling) return;
   T += dt; W.uTime.value = T; ctx.post.update(T);
@@ -188,7 +219,7 @@ function loop(now) {
   /* 시간 흐름: 잠자는 동안(잠자기 화면이 직접 돌린다)과 꿈속(0:00 에 멈춘다)에는 흐르지 않는다.
      멀티에서는 일시정지해도 세계가 멈추지 않고, 친구는 방장의 하루 길이·시간 흐름을 따른다 (net.js clockRule) */
   const cr = clockRule();
-  if (cr.flow && (!ctx.paused || session.mode !== 'solo') && state.mode !== 'sleep' && !dreamOn()) state.clock = (state.clock + dt / (cr.dayMin * 60)) % 1;
+  if (ctx.running && cr.flow && (!ctx.paused || session.mode !== 'solo') && state.mode !== 'sleep' && !dreamOn()) state.clock = (state.clock + dt / (cr.dayMin * 60)) % 1;
   /* 꿈속이면 시간대 값 위에 꿈의 하늘색을 덮어쓴다 */
   paramsAt(state.clock, W.tm); tintDream(W.tm);
   if (Math.floor(T) !== lastSec) { lastSec = Math.floor(T); if (ctx.running) updateCaption(); }
@@ -213,7 +244,7 @@ function loop(now) {
   updateFish(ctx.paused ? 0 : dt);
   applyTime();
   updateAudio(dt);
-  W.envT += dt; if (W.envT > 6) { W.envT = 0; if (cr.flow) rebakeEnv(); }
+  W.envT += dt; if (draw && W.envT > 6) { W.envT = 0; if (cr.flow) rebakeEnv(); }
   /* 그림자맵: 손 가까이 빠르게 움직이는 것(장작·눈덩이·파라솔)은 매 프레임,
      3인칭 내 몸·다른 사람 아바타는 초당 30번(사람 걸음에는 충분), 그 밖에는 0.1초마다 */
   {
@@ -377,6 +408,7 @@ function loop(now) {
   /* 멀티: 스냅샷 보내기·받은 아바타 움직이기·방장 시계 (1인이면 아무것도 하지 않는다) */
   updateNet(dt);
   updateView(dt);
+  if (!draw) return;
   const third = beginView(camera);
   renderReflection(scene);
   ctx.post.render();

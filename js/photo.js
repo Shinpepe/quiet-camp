@@ -1,5 +1,6 @@
 import { ctx, state, records } from './state.js';
-import { BG, ANIMALS, PHOTO } from './data.js';
+import { BG, ANIMALS, PHOTO, ALBUM } from './data.js';
+import { savePhotos } from './albumdb.js';
 import { clamp, isTouch } from './util.js';
 import { clockLabel } from './time.js';
 import { sfx } from './audio.js';
@@ -48,7 +49,7 @@ body.touch #finder .tk em{width:22px;height:22px;margin:-11px 0 0 -11px}
 #finder .sh{position:absolute;width:70px;height:70px;border-radius:50%;border:3px solid rgba(255,255,255,.92);background:rgba(0,0,0,.2);padding:0;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #finder .sh i{position:absolute;inset:5px;border-radius:50%;background:#fff;transition:transform .1s}
 #finder .sh:active i{transform:scale(.88)}
-#finder .hint{position:absolute;left:0;right:0;text-align:center;font-size:11.5px;color:var(--mute);letter-spacing:.05em;text-shadow:0 1px 6px #000}
+#finder .hint{position:absolute;left:0;right:0;margin-top:0;text-align:center;font-size:11.5px;color:var(--mute);letter-spacing:.05em;text-shadow:0 1px 6px #000}
 #finder .bk{position:absolute;inset:0;background:#000;opacity:0}
 #shotThumb{position:absolute;left:calc(30px + var(--sal));bottom:calc(30px + var(--sab));width:132px;padding:6px 6px 20px;background:#f4f1ea;border-radius:3px;box-shadow:0 10px 30px rgba(0,0,0,.5);transform:rotate(-4deg) translateY(16px) scale(.85);opacity:0;transition:opacity .3s,transform .35s;z-index:6;pointer-events:none}
 #shotThumb.on{opacity:1;transform:rotate(-4deg)}
@@ -144,7 +145,7 @@ export function updatePhoto(dt) {
 }
 /* 프레임 안에 잡힌 동물: 모서리를 강조하고 이름을 띄운다 (못 찍은 종은 이름 대신 "처음 보는 동물") */
 function scan() {
-  const got = [...animalsInView(ctx.camera, P.ndc)];
+  const got = [...animalsInView(ctx.camera, P.ndc).keys()];
   const names = got.map(k => records.animals[k] ? ANIMALS[k].name : '처음 보는 동물');
   const tag = names.length ? names[0] + (names.length > 1 ? ` 외 ${names.length - 1}` : '') : '';
   R.fr.classList.toggle('got', !!tag);
@@ -157,18 +158,31 @@ export function photoShutter() {
   P.shooting = true; P.cool = PHOTO.cool; sfx('shutter');
   const cam = ctx.camera, third = beginView(cam);
   ctx.post.render();
-  const note = animalPhoto(cam, P.ndc);
+  const hit = animalPhoto(cam, P.ndc);
   const src = ctx.renderer.domElement, sx = src.width / innerWidth, sy = src.height / innerHeight, r = P.px;
   const w = Math.max(1, Math.round(r.w * sx)), h = Math.max(1, Math.round(r.h * sy));
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'); g.drawImage(src, Math.round(r.x * sx), Math.round(r.y * sy), w, h, 0, 0, w, h);
   if (third) endView(cam);
+  /* 도감 카드: 캡션을 얹기 전의 깨끗한 사진에서 잘라 낸다 */
+  const cards = savePhotos(hit.shots.map(p => ({ k: p.k, s: p.s, src: cardShot(cv, w, h, p) })));
   caption(g, w, h); blink();
   const name = `quiet-camp-${state.bg}-${clockLabel(state.clock).replace(':', '')}.png`;
-  cv.toBlob(blob => {
+  cv.toBlob(async blob => {
     if (blob) showThumb(blob);
-    save(blob, name, note).finally(() => { P.shooting = false; });
+    /* 도감 저장이 늦어져도 셔터가 막히지 않게 0.6초까지만 기다린다 */
+    const up = await Promise.race([cards, new Promise(ok => setTimeout(ok, 600, []))]);
+    save(blob, name, hit.note(up)).finally(() => { P.shooting = false; });
   }, 'image/png');
+}
+/* 도감 카드 사진: 동물을 가운데 두고 기준 크기(c)의 ALBUM.room 배 높이로 잘라 줄인다. 프레임 밖으로는 나가지 않는다 */
+function cardShot(src, w, h, p) {
+  const [CW, CH] = ALBUM.card, asp = CW / CH, max = Math.min(h, w / asp);
+  const ch = clamp(p.c * h * ALBUM.room, Math.min(ALBUM.minPx, max), max), cw = ch * asp;
+  const x = clamp(p.x * w - cw / 2, 0, Math.max(0, w - cw)), y = clamp(p.y * h - ch / 2, 0, Math.max(0, h - ch));
+  const c = document.createElement('canvas'); c.width = CW; c.height = CH;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, x, y, cw, ch, 0, 0, CW, CH);
+  return c.toDataURL('image/jpeg', ALBUM.quality);
 }
 function caption(g, w, h) {
   const s = Math.max(w, h) / 1620, x0 = 44 * s;
