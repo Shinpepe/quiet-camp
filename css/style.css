@@ -357,6 +357,6 @@ body.touch #pokerDay{pointer-events:auto}
 #pokerbox .keys.pair .key.ok { background: var(--accent); border-color: var(--accent); color: #1b1b1d; font-weight: 600; }
 #pokerbox .keys.pair .key.ok kbd { color: inherit; border-color: rgba(0,0,0,.3); }
 #pokerbox .keys.quick .key.dup { opacity: .4; }
-#pokerbox .hand.hint { font: 400 13px/1.4 "Pretendard Variable", Pretendard, sans-serif; letter-spacing: 0; color: rgba(255,255,255,.6); }
+#pokerbox .hand.hint { margin-top: 0; font: 400 13px/1.4 "Pretendard Variable", Pretendard, sans-serif; letter-spacing: 0; color: rgba(255,255,255,.6); }
 /* 홀덤 자리에서는 포커 상자가 조작키를 보여 주므로 아래 안내를 숨긴다 */
 body.poker #legend { display: none; }
