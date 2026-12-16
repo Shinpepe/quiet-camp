@@ -11,7 +11,8 @@ import { animalRecv, animalPack, animalHooks } from './animals.js';
 /* 아래 모듈들도 이 파일을 불러오지만, 서로 실행 중에만 부르므로 순환해도 괜찮다 */
 import { startGame, exitGame, toLobby, updateHUD, previewRebuild, renderMenu, showToast, spawnPlanted, surfaceAt, refreshGo, startNap, sleepWaiting } from './game.js';
 import { showHome } from './home.js';
-import { addRemote, removeRemote, hideRemote, setRemoteTag, updateAvatar, snapshot, showBubble } from './avatar.js';
+import { addRemote, removeRemote, hideRemote, setRemoteTag, updateAvatar, snapshot, showBubble, throwPose, flinch } from './avatar.js';
+import { spawnThrow, validThrow, validHit, throwStruck, throwShake, throwHooks } from './throw.js';
 import { meteorHooks, showMeteor } from './scene.js';
 import { dreamNet, dreamGo, dreamWaiting, dreamReady, dreamStatus, dreamSync, dreamRemote, dreamClaim, dreamOn } from './dream.js';
 import { chopNet, chopRemote } from './chop.js';
@@ -33,7 +34,7 @@ import { pokerRecv, pokerUpdate, pokerPeerLeft, pokerSeatNo, pokerTagLine, poker
    방장 신호가 4초 끊기면 친구 화면에 "방장이 잠시 자리를 비웠다". 방장 연결이 끊기면 친구는 홈으로.
    1인 캠핑에서는 이 파일의 연결 코드가 돌지 않는다 (Trystero 도 멀티를 고를 때 처음 불러온다) */
 
-const APP = 'quiet-camp-v1', V = 13, MAX = 4;
+const APP = 'quiet-camp-v1', V = 14, MAX = 4;
 /* GUN_WAIT: 꿈속에서 첫 사람이 총을 든 뒤 나머지를 기다리는 최대 시간 (ms) */
 const HZ = 12, DELAY = 120, STALE = 3000, AWAY = 4000, FIND = 15000, GUN_WAIT = 30000;
 /* 함께 쓰는 물건: 읽기·쓰기, 소리를 낼 자리(W.interact 의 id)와 켤 때·끌 때 소리. now = 움직임 없이 바로 맞추기 (중간에 들어올 때) */
@@ -114,6 +115,8 @@ async function open(code) {
   /* 동물 (animals.js): 친구는 방장이 보낸 것만 받는다. 방장은 다른 사람 자리를 읽어 동물을 놀라게 한다 */
   A.animal.get((d, id) => { if (!isHost() && id === N.hostId) { N.lastHost = performance.now(); animalRecv(d); } });
   animalHooks.peers = peerSpots;
+  throwHooks.bodies = throwBodies;
+  throwHooks.hit = d => { netFx('hit', d); showHit(d); };
   if (isHost()) hostWire(A); else guestWire(A);
   roomNote();
 }
@@ -190,6 +193,12 @@ function gotFx(d, id) {
     ctx.W.coolerT = 0.7; soundAt('cooler', 'cooler'); setTimeout(() => { if (ctx.running) soundAt('cooler', 'cooler', 'close'); }, 1100);
   } else if (d.k === 'catch' && typeof d.n === 'string' && typeof d.size === 'number') {
     showToast(josa(nameOf(id), '이', '가') + ` ${d.n.slice(0, 8)} ${Math.round(d.size)}cm를 낚았다`); soundAt('dock', 'fishOut');
+  } else if (d.k === 'throw' && validThrow(d.d)) {
+    /* 손에 든 모습은 스냅샷이 따라올 때까지 숨긴다 (updatePeer) */
+    const p = peer(id); p.thrown = performance.now(); if (p.av) throwPose(p.av);
+    spawnThrow(d.d, id); sfxAt('chopWhoosh', ...d.d.p, { p: 0, d: 0.12 });
+  } else if (d.k === 'hit' && validHit(d)) {
+    throwStruck(id, d); showHit(d);
   } else if (d.k === 'snow') {
     /* 내려놓거나 눈사람에 올린 눈덩이는 그 사람 앞에서 굴러가던 것 — 스냅샷이 따라올 때까지 굴리는 모습을 숨긴다 */
     if (d.op === 'drop' || d.op === 'man') { peer(id).snowHold = true; remoteRoll(id, null); }
@@ -197,7 +206,23 @@ function gotFx(d, id) {
     if (d.op === 'man') showToast(josa(nameOf(id), '이', '가') + ' 눈사람을 만들었다');
   }
 }
-
+/* 던진 것에 맞을 수 있는 다른 사람: 차 안에 있거나 누워 있는 사람은 빼고, 홀덤 중이면 튕기기만 한다 (quiet) */
+function throwBodies() {
+  const out = [];
+  for (const p of N.peers.values()) {
+    const s = p.buf[p.buf.length - 1], av = p.av; if (!s || !av || !av.root.visible || s.m === 'sleep') continue;
+    const kind = SEATED(s.m) && s.st ? seatKind(s.st) : null; if (kind === 'car' || kind === 'bed' || kind === 'mat') continue;
+    const r = av.root.position;
+    out.push({ id: p.id, x: r.x, z: r.z, y0: r.y, y1: r.y + av.hy + 0.8, quiet: kind === 'poker' });
+  }
+  return out;
+}
+/* 맞은 모습: 나면 화면이 흔들리고, 다른 사람이면 그 아바타가 움찔한다 */
+function showHit(d) {
+  if (d.q) return;
+  if (d.to === N.self) { if (state.mode !== 'sleep') { throwShake(); flinch(null, d.g[0], d.g[1]); } return; }
+  const p = N.peers.get(d.to); if (p && p.av && p.av.root.visible) flinch(p.av, d.g[0], d.g[1]);
+}
 /* 친구: 방장의 세계 정보를 받아 적용한다. 차·텐트 색은 session.gear 로 (내 저장값은 그대로) */
 function applyWorld(d) {
   if (!d) return;
@@ -338,6 +363,8 @@ function updatePeer(p, now, dt) {
   }
   if (!p.av) p.av = addRemote(p.name || '캠퍼');
   sample(p, now, _S);
+  /* 막 던진 물건: 빈손 스냅샷이 올 때까지 손에서 숨긴다 */
+  if (p.thrown) { if (_S.item && now - p.thrown < 1500) _S.item = null; else p.thrown = 0; }
   /* 이름표: 홀덤 자리에 앉아 있으면 아래 줄에 칩과 상태 */
   setRemoteTag(p.av, p.name || '캠퍼', !!last.aw || now - p.last > STALE, pokerTagLine(p.id));
   p.av.root.visible = true;
@@ -459,7 +486,7 @@ export function netLeave() {
   N.room = null; N.act = null; N.self = null; N.hostId = null; N.hostName = ''; N.slot = 0; N.phase = 'off'; N.err = ''; N.away = false; N.live = false; N.shared = null; N.snow = null;
   N.hostLive = false; N.entering = false; N.napT = 0; N.zzKey = ''; N.gunT = 0;
   N.peers.forEach(p => { if (p.av) removeRemote(p.av); remoteRoll(p.id, null); chopRemote(p.id, null, 0); fishRemote(p.id, null); }); N.peers.clear();
-  meteorHooks.send = null; animalHooks.peers = null; session.gear = null;
+  meteorHooks.send = null; animalHooks.peers = null; throwHooks.bodies = throwHooks.hit = null; session.gear = null;
   if (N.stash) { const s = N.stash; N.stash = null; state.bg = s.bg; state.time = s.time; state.clock = s.clock; }
   session.home = null;
   pokerReset();

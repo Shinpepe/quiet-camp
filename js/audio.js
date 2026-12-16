@@ -896,6 +896,8 @@ export function sfx(type, arg) {
       return;
     }
     case 'clink': ice(typeof arg === 'number' ? arg : 1, t); return;
+    /* 던진 위스키잔이 깨지는 소리 */
+    case 'glassBreak': burst(B, false, 'highpass', 3200 * pv, 1, 0.001, 0.09, 0.07, t); for (let i = 0; i < 7; i++) tone(B, rnd(2400, 6200), 0, 0.001, rnd(0.008, 0.02), rnd(0.04, 0.1), t + 0.01 + Math.random() * 0.22); return;
     case 'inhale': burst(B, false, 'highpass', 1200 * pv, 1, 0.35, 0.035, 0.25, t, 2500, 0.6); return;
     case 'exhale': burst(B, false, 'bandpass', 900 * pv, 0.6, 0.06, 0.035, 0.7, t, 450, 0.7); return;
     case 'lighter': burst(B, false, 'highpass', 3000 * pv, 1, 0.003, 0.1, 0.14, t); return;

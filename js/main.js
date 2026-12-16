@@ -22,6 +22,7 @@ import './pokerEngine.js';
 import { updateAnimals } from './animals.js';
 import { updateWhale } from './whale.js';
 import { updatePhoto } from './photo.js';
+import { updateThrow, throwCamera } from './throw.js';
 
 const FINE = matchMedia('(pointer:fine)').matches;
 const canvas = $('#c');
@@ -240,6 +241,8 @@ function frame(dt, draw) {
   chopCamera(camera, dt, cam.t >= 1);
   /* 꿈: 운석이 부딪힌 충격만큼 화면이 흔들린다 */
   dreamCamera(camera, dt);
+  /* 던진 물건에 맞으면 잠깐 흔들린다 */
+  throwCamera(camera, dt);
   camera.updateMatrixWorld();
   updateFish(ctx.paused ? 0 : dt);
   applyTime();
@@ -271,6 +274,8 @@ function frame(dt, draw) {
   updateSnowman(ctx.running && (!ctx.paused || session.mode !== 'solo') ? dt : 0);
   /* 해변 파라솔·랜턴 (1인은 멈춘 동안 움직이지 않는다) */
   updateBeach(ctx.paused && session.mode === 'solo' ? 0 : dt);
+  /* 던진 물건 (모닥불 계산보다 먼저 — 불에 들어가면 그 프레임에 불티가 솟는다) */
+  updateThrow(ctx.running && (!ctx.paused || session.mode !== 'solo') ? dt : 0);
   /* 꿈: 운석·총의 반동·번쩍임·남은 시간 (메뉴에서는 dt 0, 1인은 멈춘 동안에도 0 — 멀티는 세계가 멈추지 않는다) */
   updateDream(ctx.running && (!ctx.paused || session.mode !== 'solo') ? dt : 0);
   const flick = 0.92 + 0.06 * Math.sin(T * 13) + 0.04 * Math.sin(T * 31);
@@ -365,6 +370,9 @@ function frame(dt, draw) {
       }
     }
   }
+  /* 던지려고 조준하는 동안 손목을 살짝 젖힌다 (꼬치는 updateMarsh 가 자세를 맡는다) */
+  anim.aimK += ((anim.aim ? 1 : 0) - anim.aimK) * Math.min(1, dt * 12);
+  if (W.item && ctx.running && anim.sipT === null && anim.aimK > 0.002 && state.item !== 'marsh' && state.item !== 'gun') hand.rotation.x = (state.item === 'sparkler' ? -0.2 : 0) + 0.45 * anim.aimK;
   /* 마시는 중이 아니면 포커스를 풀어 둔다 (도중에 끊겨도 남지 않게). 같은 상태면 audio.js 가 아무것도 하지 않는다 */
   if (anim.sipT === null) setSipFocus(false);
   /* 돗자리에 누워 있는 동안 배경 바람이 살짝 물러나 파도가 또렷해진다 */

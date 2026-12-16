@@ -628,19 +628,23 @@ function nearTrunk(cx, cz, r0, r1) {
 /* ══ 종 ══
    walk·run: 빠르기(m/s) · turn: 도는 빠르기(rad/s, 달릴 때 2.5배) · stride: 한 걸음(m) · cy: 몸 가운데 높이(사진 판정)
    fleeDist: 한 번에 달아나는 거리 · rest: 쉬는 시간 · act: 쉰 뒤 act 를 할 확률 · actDur · actLock: act 중에는 놀라지 않는다
+   near: 사람에게서 떨어져 나타나는 최소 거리(없으면 ANIMAL.spawnMin) · visit: 새 목표를 사람 둘레로 잡을 확률 · start(c): c = 기준이 되는 사람
    actEnd 'gone' = act 가 끝나면 사라진다 · fleeEnd·leaveBy 'dig' = 모래로 파고든다 · side: 옆으로 걷는다
    foot: 지형을 재는 앞발·뒷발 z 와 좌우 반폭 · snap: 땅에서 이만큼 안이면 디딤발로 보고 IK 로 붙인다 · blob: 바닥 얼룩 크기 */
 const SPEC = {
   duck: { water: true, walk: 0.3, run: 1.1, turn: 0.9, stride: 0.55, cy: 0.07, fleeDist: 16, rest: [3, 8], act: 0.55, actDur: 3.6, life: [80, 160], ok: waterOk,
     start: () => { const x = rnd(-40, 40); return [x, shoreZ(x) - rnd(14, 32)]; }, roam: a => pickNear(a.x, a.z, 3, 10, waterOk), pose: poseDuck },
   squirrel: { walk: 1.1, run: 3.5, turn: 6, stride: 0.38, cy: 0.05, fleeDist: 9, rest: [1.5, 4], act: 0.6, actDur: 4, life: [50, 110], ok: sqOk,
-    start: () => nearTrunk(0, 0, 14, 35), roam: a => nearTrunk(a.x, a.z, 1.5, 9) || pickNear(a.x, a.z, 1.5, 5, sqOk), pose: poseSquirrel,
+    near: 11, visit: 0.5, start: c => nearTrunk(c.x, c.z, 11, 24) || nearTrunk(0, 0, 14, 35),
+    roam: a => nearTrunk(a.x, a.z, 1.5, 9) || pickNear(a.x, a.z, 1.5, 5, sqOk), pose: poseSquirrel,
     foot: { f: 0.035, h: -0.035, w: 0.022 }, snap: 0.006, blob: [0.2, 0.28] },
   hare: { walk: 0.7, run: 5.5, turn: 3, stride: 0.75, cy: 0.13, fleeDist: 18, zig: true, rest: [2, 6], act: 0.3, actDur: 4, life: [60, 130], ok: groundOk,
-    start: () => pickNear(0, 0, 16, 34, groundOk), roam: a => pickNear(a.x, a.z, 2, 7, groundOk), pose: poseHare,
+    near: 18, visit: 0.5, start: c => pickNear(c.x, c.z, 18, 28, groundOk),
+    roam: a => pickNear(a.x, a.z, 2, 7, groundOk), pose: poseHare,
     foot: { f: 0.07, h: -0.07, w: 0.055 }, snap: 0.012, blob: [0.32, 0.42] },
   fox: { walk: 0.9, run: 4.5, turn: 2, stride: 0.95, cy: 0.28, fleeDist: 20, rest: [2, 5], act: 0.45, actDur: 3.4, actLock: true, actStep: foxPounce, life: [70, 150], ok: groundOk,
-    start: () => pickNear(0, 0, 20, 40, groundOk), roam: a => pickNear(a.x, a.z, 4, 12, groundOk), pose: poseFox,
+    near: 20, visit: 0.5, start: c => pickNear(c.x, c.z, 22, 32, groundOk),
+    roam: a => pickNear(a.x, a.z, 4, 12, groundOk), pose: poseFox,
     foot: { f: 0.15, h: -0.17, w: 0.05 }, snap: 0.025, blob: [0.45, 0.8] },
   crab: { side: true, walk: 0.3, run: 1.2, turn: 4, stride: 0.14, cy: 0.03, fleeDist: 1.6, rest: [1, 4], act: 0, actDur: 2, actLock: true, actEnd: 'gone', fleeEnd: 'dig', leaveBy: 'dig', life: [40, 90], ok: crabOk,
     start: () => { const x = (Math.random() < 0.5 ? -1 : 1) * rnd(5, 30); return [x, shoreZ(x) + rnd(0.5, 3.5)]; }, roam: a => pickNear(a.x, a.z, 0.6, 2.5, crabOk), pose: poseCrab,
@@ -753,13 +757,15 @@ function toFlee(a, th) {
   if (!t) { if (!(a.noWay > 0)) a.noWay = 0.5; if (a.st !== 'alert') set(a, 'alert'); return; }
   a.tx = t[0]; a.tz = t[1]; a.flick = 1; set(a, 'flee');
 }
-/* 새 목표: 모두 오래 가만히 있으면 그 사람 근처(경계 거리 바로 바깥)로, 아니면 종마다 고르는 곳 */
-function newRoam(a, P) {
-  const S = a.S, C = a.C; let t = null;
-  if (A.calm > ANIMAL.calmAfter && Math.random() < 0.6) {
-    const p = nearest(a, P), k = ANIMAL.calm * (1 - 0.35 * a.trust);
-    if (p) t = pickNear(p.x, p.z, C.flee * k + 0.8, C.alert * k, S.ok, 8);
-  }
+/* 새 목표: 모두 오래 가만히 있으면 그 사람 근처(경계 거리 바로 바깥)로,
+   visit 이 있는 종은 가끔(처음 나왔을 때는 반드시) 사람의 경계 거리 바깥 둘레로, 아니면 종마다 고르는 곳 */
+function newRoam(a, P, first) {
+  const S = a.S, C = a.C, p = nearest(a, P); let t = null;
+  if (p && A.calm > ANIMAL.calmAfter && Math.random() < 0.6) {
+    const k = ANIMAL.calm * (1 - 0.35 * a.trust);
+    t = pickNear(p.x, p.z, C.flee * k + 0.8, C.alert * k, S.ok, 8);
+  } else if (p && S.visit && (first || Math.random() < S.visit))
+    t = pickNear(p.x, p.z, C.alert + 1, C.alert + 6, (x, z) => S.ok(x, z) && passDist(a, x, z, p) > C.alert, 16);
   t = t || S.roam(a);
   if (!t) { set(a, 'rest'); a.dur = rnd(S.rest[0], S.rest[1]); return; }
   a.tx = t[0]; a.tz = t[1]; set(a, 'roam');
@@ -909,16 +915,19 @@ function seenAt(x, y, z) {
 }
 const seen = a => seenAt(a.x, a.R.position.y + 0.2, a.z);
 const inHours = (hours, h) => hours.some(([s, e]) => (h >= s && h < e) || (h + 24 >= s && h + 24 < e));
-/* force: 시각·화면 검사를 건너뛴다 (콘솔 spawnAnimal) */
+/* force: 시각·화면 검사를 건너뛴다 (콘솔 spawnAnimal). near: 사람에게서 떨어져 나타나는 최소 거리(없으면 spawnMin).
+   spawnMin 보다 가까운 자리는 화면 밖일 때만 쓴다 — 눈앞에서 갑자기 나타나지 않게 */
 function spawn(key, P, force) {
-  const S = SPEC[key], okS = S.startOk || S.ok;
+  const S = SPEC[key], okS = S.startOk || S.ok, min = force ? 12 : S.near || ANIMAL.spawnMin;
+  const c = P.length ? P[(Math.random() * P.length) | 0] : { x: 0, z: 0 };
   for (let i = 0; i < 20; i++) {
-    const s = S.start(); if (!s || !okS(s[0], s[1])) continue;
-    if (P.some(p => Math.hypot(p.x - s[0], p.z - s[1]) < (force ? 12 : ANIMAL.spawnMin))) continue;
-    if (!force && i < 14 && seenAt(s[0], Math.max(WATER_Y, hT(s[0], s[1])) + 0.3, s[1])) continue;
+    const s = S.start(c); if (!s || !okS(s[0], s[1])) continue;
+    const d = P.reduce((m, p) => Math.min(m, Math.hypot(p.x - s[0], p.z - s[1])), Infinity);
+    if (d < min) continue;
+    if (!force && (i < 14 || d < ANIMAL.spawnMin) && seenAt(s[0], Math.max(WATER_Y, hT(s[0], s[1])) + 0.3, s[1])) continue;
     const a = make(key, ++A.seq, s[0], s[1]);
     a.life = S.life ? rnd(S.life[0], S.life[1]) : 0;
-    if (S.enter) S.enter(a); else newRoam(a, P);
+    if (S.enter) S.enter(a); else newRoam(a, P, true);
     return a;
   }
   return null;
@@ -929,7 +938,7 @@ function director(dt, P) {
     const C = ANIMALS[k]; if (C.bg !== cfg.key) continue;
     if ((A.next[k] -= dt) > 0) continue;
     A.next[k] = rnd(C.every[0], C.every[1]);
-    if (inHours(C.hours, h) && A.list.filter(a => a.key === k).length < C.max) spawn(k, P);
+    if (inHours(C.hours, h) && A.list.filter(a => a.key === k).length < C.max && !spawn(k, P)) A.next[k] = 5;
   }
 }
 /* 사람들: 나(카메라 눈 위치) + 다른 사람. 나는 앉아 있거나 초당 0.4m 보다 느리면 가만히 있는 것 */

@@ -325,8 +325,15 @@ export function updateAvatar(A, S, dt) {
   if (A.remote) syncItem(A, it, S);
   if (it !== A.item) { A.item = it; A.dr = 0; A.itemFresh = true; if (I) A.grip.position.set(I.g[0], I.g[1], I.g[2]); }
   const ie = I ? I.arm(j, S, A, dt) : Z;
-  /* 관절: 자세가 바뀐 직후 0.9초는 천천히, 그 뒤엔 빠르게 따라간다 (처음 보일 때는 바로) */
-  const k = A.snap ? 1 : 1 - Math.exp(-dt * (A.blendT > 0 ? 7 : 30));
+  const tossing = A.throwT > 0;
+  if (tossing) { A.throwT -= dt; const u = ez(clamp(1 - A.throwT / 0.35, 0, 1)); setArm(j, 1, lerp(0.24, 0.08, u), lerp(0.55, 0.3, u), lerp(0.08, -0.48, u)); }
+  /* 움찔: 맞은 쪽에서 먼 쪽으로 몸이 밀렸다가 돌아온다 */
+  if (A.flinchT > 0) {
+    A.flinchT -= dt; const w = Math.sin(PI * Math.sqrt(clamp(1 - A.flinchT / 0.45, 0, 1))), s = Math.sin(A.yaw), c = Math.cos(A.yaw);
+    j.spine = [j.spine[0] + 0.32 * w * (-s * A.flX - c * A.flZ), j.spine[1], j.spine[2] + 0.25 * w * (c * A.flX - s * A.flZ)];
+  }
+  /* 관절: 자세가 바뀐 직후 0.9초는 천천히, 그 뒤엔 빠르게 따라간다 (처음 보일 때는 바로, 던지는 동안에는 빠르게) */
+  const k = A.snap ? 1 : 1 - Math.exp(-dt * (A.blendT > 0 && !tossing ? 7 : 30));
   for (const n in A.J) { const a = j[n] || Z, c = A.cur[n]; c.x += (a[0] - c.x) * k; c.y += (a[1] - c.y) * k; c.z += (a[2] - c.z) * k; A.J[n].rotation.set(c.x, c.y, c.z); }
   A.hy += (hipsY - A.hy) * k; A.J.hips.position.y = A.hy;
   A.bPos.lerp(_tv.set(0, by, bz), k); A.body.position.copy(A.bPos); A.bRx += (rx - A.bRx) * k; A.body.rotation.x = A.bRx;
@@ -422,6 +429,9 @@ function drawBubble(A, text, hot) {
   if (A.bubble.material.map) A.bubble.material.map.dispose();
   A.bubble.material.map = t; A.bubble.material.needsUpdate = true;
 }
+/* 던지는 팔 동작 · 맞아서 움찔 (A 가 없으면 내 아바타 — 3인칭일 때 보인다). nx·nz = 몸에서 맞은 쪽 방향 */
+export function throwPose(A) { A = A || LA; if (A) A.throwT = 0.35; }
+export function flinch(A, nx, nz) { A = A || LA; if (A) { A.flinchT = 0.45; A.flX = nx; A.flZ = nz; } }
 export function showBubble(A, text, hot, push) {
   if (!A.bubble) {
     A.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));

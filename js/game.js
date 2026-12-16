@@ -11,7 +11,7 @@ import { clockLabel, paramsAt } from './time.js';
 import { initAudio, resumeAudio, setVolume, startAmbience, stopAmbience, sfx, setIndoor, menuAmbience } from './audio.js';
 import { startChop, chopEye, chopYaw, chopPress, requestChopStop, resetChop, chopHooks, chopStats } from './chop.js';
 import { beginFish, stopFish, resetFish, fishPress, fishActive, fishBusy, fishHint, fishHooks, fishCount } from './fish.js';
-import { showJournal, hideJournal, journalHooks, prewarmJournal, showAlbum, hideAlbum, albumPage, albumHooks, showMemo, hideMemo, memoHooks } from './notebook.js';
+import { showJournal, hideJournal, journalHooks, prewarmJournal, showAlbum, hideAlbum, albumPage, closeAlbumPhoto, albumHooks, showMemo, hideMemo, memoHooks } from './notebook.js';
 import { gaugeHide, toast, guide } from './gauge.js';
 import { snowRolling, snowSpeed, rollBlocked, snowStartable, startSnowball, rollAct, rollLabel, snowHooks } from './snowman.js';
 import { onMat, beachHooks } from './beach.js';
@@ -23,6 +23,8 @@ import { pokerKey, pokerKeyUp, pokerWheel, pokerCancel, pokerHooks, pokerReset, 
 import { enterPhoto, exitPhoto, photoOn, photoShutter, photoWheel, photoZoom, photoZoomStep, photoHooks } from './photo.js';
 import { onLife, runLife } from './life.js';
 import { treeHit } from './treegrid.js';
+import { throwPose } from './avatar.js';
+import { packThrow, spawnThrow } from './throw.js';
 
 /* ── 조작 원칙: E 는 바라보는 것, 클릭은 손에 든 것. 앉아서 아무것도 안 보면 E = 일어나기.
    장작 패기·낚시 중에는 클릭(스페이스)이 타이밍 입력이 된다.
@@ -36,7 +38,7 @@ export const cam = { from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, y
 /* 마시기: mouth = 잔이 입에 닿았는지, leftLips = 입술에서 떨어졌는지, lastGulp·nextSwallow = '꿀꺽' 시각
    마시멜로: roast = 불에 내미는 중, roastMin = 클릭 한 번에 최소로 내밀어 두는 남은 초, roastK = 내민 정도 0..1, eatT = 먹는 동작 0..1 (null = 안 먹는 중), ate = 이번 동작에서 이미 먹었는지, spotPrev = 지난 프레임의 굽기 가능 상태 */
 export const anim = { sipT: null, holding: false, holdT: 0, exhale: 0, exhaleStr: 0, lastSteam: 0, mouth: false, leftLips: false, lastGulp: -9, nextSwallow: 0, lastTargetId: null,
-  roast: false, roastMin: 0, roastK: 0, eatT: null, ate: false, spotPrev: null };
+  roast: false, roastMin: 0, roastK: 0, eatT: null, ate: false, spotPrev: null, aim: false, aimK: 0 };
 const keys = {}; let tMove = null, tLook = null;
 /* 낚시하거나 돗자리에 누운 동안 맡겨 둔 손의 물건 { type, amount, cook }. 일어나면 돌려준다 */
 let stashed = null;
@@ -163,7 +165,7 @@ export function bindInput() {
     if (state.mode === 'trunk' && /^Digit[1-9]$/.test(e.code)) trunkKey(+e.code[5]);
   });
   addEventListener('keyup', e => { keys[e.code] = false; pokerKeyUp(e.code); });
-  addEventListener('blur', () => { for (const k in keys) keys[k] = false; tMove = tLook = null; hideJoy(); pokerKeyUp('Space'); });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; tMove = tLook = null; hideJoy(); pokerKeyUp('Space'); setAim(false); });
   addEventListener('mousemove', e => { if (!locked() || !ctx.running) return; look(e.movementX, e.movementY, 0.0022 * settings.sens); });
   document.addEventListener('pointerlockchange', () => { if (!ctx.running || isTouch) return; if (locked()) { hidePause(); $('#lockmsg').style.opacity = 0; if (!guideReady) { guideReady = true; refreshGuide(); } } else if (!inModal()) showPause(); });
   /* 모바일: 앱을 내리거나 화면이 꺼지면 일시정지 (PC 는 포인터 잠금이 풀리며 이미 멈춘다) */
@@ -172,13 +174,18 @@ export function bindInput() {
   addEventListener('mousedown', e => {
     if (e.button === 2 && ctx.running && photoOn()) { exitPhoto(); return; }
     if (e.button === 2 && ctx.running && pokerCancel()) return;
+    if (e.button === 2 && ctx.running && !isTouch && locked()) {
+      if (state.item && state.mode === 'seated' && ['car', 'tent'].includes(seatKind(state.seat))) showToast('밖에서 던지자'); else setAim(true);
+      return;
+    }
     if (e.button !== 0 || !ctx.running || isTouch || !locked()) return;
     if (photoOn()) { photoShutter(); return; }
     useItem();
   });
   /* 카메라 확대 · 홀덤 레이즈 금액 */
   addEventListener('wheel', e => { if (!ctx.running) return; if (photoWheel(e.deltaY) || pokerWheel(e.deltaY)) e.preventDefault(); }, { passive: false });
-  addEventListener('mouseup', e => { if (e.button === 0) endSip(); });
+  addEventListener('mouseup', e => { if (e.button === 0) endSip(); else if (e.button === 2 && !isTouch) setAim(false); });
+  addEventListener('contextmenu', e => { if (ctx.running) e.preventDefault(); });
   canvas().addEventListener('touchstart', e => { for (const t of e.changedTouches) { if (t.clientX < innerWidth * 0.42 && !tMove) { tMove = { id: t.identifier, sx: t.clientX, sy: t.clientY, dx: 0, dy: 0 }; if (ctx.running) showJoy(t.clientX, t.clientY); } else if (!tLook) tLook = { id: t.identifier, lx: t.clientX, ly: t.clientY }; } }, { passive: true });
   canvas().addEventListener('touchmove', e => { for (const t of e.changedTouches) { if (tMove && t.identifier === tMove.id) { tMove.dx = clamp((t.clientX - tMove.sx) / 60, -1, 1); tMove.dy = clamp((t.clientY - tMove.sy) / 60, -1, 1); moveJoy(tMove.dx, tMove.dy); } if (tLook && t.identifier === tLook.id) { look(t.clientX - tLook.lx, t.clientY - tLook.ly, 0.005 * settings.sens); tLook.lx = t.clientX; tLook.ly = t.clientY; } } }, { passive: true });
   const touchEnd = e => { for (const t of e.changedTouches) { if (tMove && t.identifier === tMove.id) { tMove = null; hideJoy(); } if (tLook && t.identifier === tLook.id) tLook = null; } };
@@ -205,6 +212,8 @@ export function bindInput() {
   ms.onpointerup = ms.onpointercancel = () => { sipTouchT = performance.now(); endSip(); };
   ms.oncontextmenu = e => e.preventDefault();
   $('#mAct').onclick = () => { if (performance.now() - sipTouchT < 500) return; interact(); };
+  const mt = document.createElement('button'); mt.className = 'b'; mt.id = 'mThrow'; mt.textContent = '던지기'; mt.style.display = 'none';
+  mt.onclick = () => setAim(true); $('#mSip').before(mt);
   /* 슬라이더: 같은 키의 메뉴·일시정지 슬라이더를 함께 움직이고 저장한다.
      map 을 주면 슬라이더 값과 설정 값을 서로 바꿔 준다 (하루 길이: 단계 번호 0..3 ↔ 30·60·120·240분) */
   const bindRange = (id, key, fmt, apply, map) => {
@@ -382,6 +391,7 @@ export function toggleLamp(k) { const L = LAMP[k]; ctx.W[L.flag] = !ctx.W[L.flag
 
 export function interact() {
   if (photoOn()) return;
+  if (anim.aim) { setAim(false); return; }
   if (cam.t < 1 || ctx.paused || state.mode === 'sleep') return;
   if (state.mode === 'trunk') { closeTrunk(); return; }
   if (state.mode === 'journal') { closeJournal(); return; }
@@ -450,7 +460,7 @@ export function openJournal() { state.mode = 'journal'; anim.holding = false; sh
 function closeJournal() { if (state.mode !== 'journal') return; state.mode = 'walk'; hideJournal(); sfx('rodUp'); lock(); updateHUD(); }
 /* ── 동물 도감: 탁자 위의 초록 노트. 의자에 앉아서 열었으면 닫은 뒤에도 앉아 있다 (state.seat 를 그대로 둔다) ── */
 export function openAlbum() { state.mode = 'album'; anim.holding = false; showAlbum(state.bg); sfx('rodUp'); if (!isTouch) document.exitPointerLock(); updateHUD(); }
-function closeAlbum() { if (state.mode !== 'album') return; state.mode = state.seat ? 'seated' : 'walk'; hideAlbum(); sfx('rodUp'); lock(); updateHUD(); }
+function closeAlbum() { if (state.mode !== 'album' || closeAlbumPhoto()) return; state.mode = state.seat ? 'seated' : 'walk'; hideAlbum(); sfx('rodUp'); lock(); updateHUD(); }
 
 /* ── 캠핑 메모: 조수석 담요 위의 줄노트. 운전석에서만 열 수 있고, 닫으면 다시 운전석에 앉은 채로 돌아온다.
    열면 지금 장소 메모에 적힌 줄의 이름표를 "읽음"으로 남긴다 (state.js records.memoRead) ── */
@@ -567,10 +577,25 @@ export function resetHand() {
   else if (state.item === 'gun') { h.position.set(0.2, -0.2, -0.42); h.rotation.set(0.05, 0, 0); }
   else { h.position.set(0.22, -0.2, -0.45); h.rotation.set(0, 0, 0); }
 }
-
+/* ── 던지기 (throw.js): PC 는 우클릭을 누르는 동안 조준 + 클릭, 폰은 "던지기" 버튼으로 조준 → 옆 버튼으로 던지고 행동 버튼으로 취소.
+   서 있거나 의자에 앉아 있을 때만 (차·텐트 안, 낚시·홀덤·장작 패기 중에는 안 된다) ── */
+const canThrow = () => ctx.running && cam.t >= 1 && !!state.item && !!ctx.W.item && state.item !== 'gun' && !photoOn() && !snowRolling() && !fishActive()
+  && (state.mode === 'walk' || (state.mode === 'seated' && seatKind(state.seat) === 'chair'));
+function setAim(on) {
+  on = !!on && !ctx.paused && canThrow(); if (on === anim.aim) return;
+  anim.aim = on; $('#cross').classList.toggle('throw', on); $('#mobile').classList.toggle('aim', on);
+  if (on) { if (anim.sipT !== null) { anim.sipT = null; anim.mouth = false; resetHand(); } anim.holding = false; anim.roast = false; anim.eatT = null; }
+  updateHUD();
+}
+function throwItem() {
+  if (ctx.paused || !canThrow()) return;
+  const p = packThrow(state.item, ctx.W.item);
+  setAim(false); putBack(); spawnThrow(p); netFx('throw', { d: p }); throwPose(); sfx('chopWhoosh', { p: 0, d: 0.12 }); updateHUD();
+}
 /* ── 손에 든 것 사용: 마실 것·담배는 길게, 스파클라는 클릭으로 점화 → 다시 클릭으로 땅에 꽂기, 꿈속의 총은 클릭으로 쏘기.
    장작 패기·낚시 중이면 클릭이 타이밍 입력. 마시는 소리('꿀꺽')는 main.js 가 잔의 움직임에 맞춰 낸다 ── */
 function useItem() {
+  if (anim.aim) { throwItem(); return; }
   if (timingMode()) { timingPress(); return; }
   /* 빈손 클릭: 바라보는 것에 클릭 행동(click)이 있으면 한다 — 눈덩이·눈사람 부수기 */
   if (!state.item) {
@@ -773,7 +798,11 @@ export function updateHUD() {
     ib.querySelector('.hn').textContent = empty ? '비었다. 트렁크에서 새로 꺼내기' : ud && ud.lit ? btn + ' 땅에 꽂기 (타는 중)' : btn + ' ' + def.act + (def.hold ? ', 길게 누르면 계속' : '');
     $('#mSip').textContent = ud && ud.lit ? '땅에 꽂기' : def.act;
   }
-  $('#mSip').style.display = chop || fish || (state.item && !covered && !marshEmpty) ? '' : 'none';
+  const hn = ib.querySelector('.hn');
+  if (anim.aim) { hn.textContent = isTouch ? '화면을 밀어 조준' : '클릭 : 던지기 / 우클릭 떼기 : 취소'; $('#mSip').textContent = '던지기'; }
+  else if (!isTouch && canThrow()) hn.textContent += ' / 우클릭 : 던지기';
+  $('#mSip').style.display = anim.aim || chop || fish || (state.item && !covered && !marshEmpty) ? '' : 'none';
+  const mt = $('#mThrow'); if (mt) { mt.style.display = canThrow() ? '' : 'none'; mt.style.visibility = anim.aim ? 'hidden' : ''; }
   anim.lastTargetId = undefined; updatePrompt();
 }
 /* 모바일 행동 버튼: 지금 할 수 있는 행동 이름을 그대로 버튼에 쓴다 (E 안내 대신).
@@ -792,8 +821,10 @@ function setAct(text) {
 export function updatePrompt() {
   const p = $('#prompt'), cross = $('#cross');
   const off = () => { p.classList.remove('on'); cross.classList.remove('hot'); if (isTouch) setAct(null); };
+  if (anim.aim && (ctx.paused || !canThrow())) setAim(false);
   if (inModal() || state.mode === 'sleep') { off(); anim.lastTargetId = null; return; }
   if (photoOn()) { off(); anim.lastTargetId = 'photo'; return; }
+  if (anim.aim) { if (anim.lastTargetId !== 'aim') { anim.lastTargetId = 'aim'; off(); if (isTouch) setAct('취소'); } return; }
   /* 물고기와 씨름하거나 들어 올린 동안에는 E 가 막혀 있으므로 안내도(모바일은 버튼도) 숨긴다 */
   if (fishBusy()) { if (anim.lastTargetId !== 'fishBusy') { anim.lastTargetId = 'fishBusy'; off(); } return; }
   const chop = state.mode === 'chop', roll = snowRolling(), rl = roll ? rollLabel() : null, t = currentTarget();
@@ -929,6 +960,7 @@ function resetClock() {
    장소 바꾸기·캠핑장 나가기, 그리고 방장이 메뉴로 갔을 때(net.js → toLobby) 쓴다 */
 export function exitGame() {
   exitPhoto(true);
+  setAim(false);
   startGen++; starting = false;
   hidePause(); ctx.running = false; if (document.pointerLockElement) document.exitPointerLock();
   resetClock();   // runLife('reset') 이 불·랜턴을 새 시각 기준으로 맞추도록 먼저

@@ -174,6 +174,16 @@ body.touch .akeys{display:none}
 .apic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:apicIn .25s ease-out}
 .apic small{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:10.5px;color:var(--mute)}
 @keyframes apicIn{from{opacity:0}to{opacity:1}}
+.apic.has{cursor:zoom-in}
+.apic.has img{transition:transform .25s}
+.apic.has:hover img{transform:scale(1.04)}
+.abig{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(5,8,13,.8);opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s;cursor:zoom-out}
+.abig.on{opacity:1;visibility:visible;transition:opacity .2s}
+.abig figure{margin:0;padding:12px 12px 14px;background:#f4f1ea;border-radius:4px;color:#3b3328;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.6);transform:rotate(-1deg) scale(.94);transition:transform .25s}
+.abig.on figure{transform:rotate(-1deg)}
+.abig img{display:block;width:min(960px,86vw,102vh);aspect-ratio:3/2;object-fit:cover}
+.abig b{display:block;margin-top:12px;font-family:var(--serif);font-weight:500;font-size:17px;letter-spacing:.04em}
+.abig small{display:block;margin-top:3px;font-size:12px;color:#8c7b5e}
 .acard.lock .apic{color:#fff}
 .acard.lock .apic svg{opacity:.14}
 .anm{margin-top:10px;font-family:var(--serif);font-size:15px;letter-spacing:.04em}
@@ -209,28 +219,59 @@ function drawAlbum() {
   A.q('grid').innerHTML = keysOf(ALBUM.pages[page]).map(animalCard).join('');
   fillPhotos();
 }
-/* 펼친 페이지의 사진만 읽어 실루엣 자리에 붙인다. 읽는 사이에 페이지를 넘겼으면 버린다 */
-let fillN = 0;
+/* 펼친 페이지의 사진만 읽어 실루엣 자리에 붙인다. 읽는 사이에 페이지를 넘겼으면 버린다. pics = 지금 페이지의 사진 { 종: 사진 } */
+let fillN = 0, pics = {};
 function fillPhotos() {
-  const n = ++fillN, ks = keysOf(ALBUM.pages[page]).filter(k => records.animals[k]);
+  const n = ++fillN, ks = keysOf(ALBUM.pages[page]).filter(k => records.animals[k]); pics = {};
   loadPhotos(ks).then(m => {
     if (n !== fillN || !m) return;
+    pics = m;
     ks.forEach(k => {
       const box = A.el().querySelector(`[data-p="${k}"]`); if (!box) return;
       if (!m[k]) { box.insertAdjacentHTML('beforeend', '<small>다시 찍으면 사진이 붙는다</small>'); return; }
       const img = new Image(); img.alt = ANIMALS[k].name; img.src = m[k]; box.replaceChildren(img);
+      box.classList.add('has'); box.onclick = () => openBig(k);
     });
   });
 }
+/* ── 사진 크게 보기 ── 카드의 사진을 누르면 도감 위에 크게 뜬다. bigK = 크게 보고 있는 종 (없으면 null).
+   아무 데나 누르거나 E·ESC 면 사진만 닫힌다 (game.js closeAlbum 이 closeAlbumPhoto 를 먼저 부른다) */
+let big = null, bigK = null;
+function drawBig() {
+  const r = records.animals[bigK], img = big.querySelector('img');
+  img.src = pics[bigK]; img.alt = ANIMALS[bigK].name;
+  big.querySelector('b').textContent = ANIMALS[bigK].name;
+  big.querySelector('small').textContent = `${ALBUM.pages[page].name} / ${r.n}번 찍음` + (r.first ? ` / 처음 찍은 시각 ${clockLabel(r.first.clock)}` : '');
+}
+function openBig(k) {
+  if (!big || !big.isConnected) {
+    big = document.createElement('div'); big.className = 'abig';
+    big.innerHTML = '<figure><img alt=""><figcaption><b></b><small></small></figcaption></figure>';
+    big.onclick = () => closeAlbumPhoto();
+    A.el().append(big);
+  }
+  bigK = k; drawBig(); void big.offsetWidth; big.classList.add('on'); sfx('rodUp');
+}
+/* 크게 보던 사진을 닫았으면 true */
+export function closeAlbumPhoto() {
+  if (!bigK) return false;
+  bigK = null; big.classList.remove('on'); sfx('rodUp'); return true;
+}
 function turn(i) { if (i === page) return; page = i; sfx('rodUp'); drawAlbum(); }
-/* ← → 로 넘기기: 끝에서는 반대쪽 끝으로 */
-export function albumPage(dir) { const n = ALBUM.pages.length; turn((page + dir + n) % n); }
+/* ← → 로 넘기기: 끝에서는 반대쪽 끝으로. 사진을 크게 보는 중이면 같은 페이지의 다른 사진으로 */
+export function albumPage(dir) {
+  if (bigK) {
+    const ks = Object.keys(pics); if (ks.length < 2) return;
+    bigK = ks[(ks.indexOf(bigK) + dir + ks.length) % ks.length]; drawBig(); sfx('rodUp'); return;
+  }
+  const n = ALBUM.pages.length; turn((page + dir + n) % n);
+}
 /* bg = 지금 장소 → 그 장소의 페이지부터 펼친다 */
 export function showAlbum(bg) {
   A.make(); page = Math.max(0, ALBUM.pages.findIndex(p => p.bg === bg));
   drawAlbum(); A.on(); keepPhotos();
 }
-export function hideAlbum() { A.off(); }
+export function hideAlbum() { if (bigK) { bigK = null; big.classList.remove('on'); } A.off(); }
 
 /* ══ 동물 도감 사진 보관함 (IndexedDB) ══
    종마다 한 장: { s: 사진 점수, src: 사진(data URL) }. 이 기기에만 남고 멀티로 보내지 않는다.
@@ -263,7 +304,8 @@ export async function savePhotos(list) {
       const done = [], tx = db.transaction(STORE, 'readwrite'), st = tx.objectStore(STORE);
       list.forEach(p => {
         const q = st.get(p.k);
-        q.onsuccess = () => { if (q.result && q.result.s >= p.s) return; st.put({ s: p.s, src: p.src }, p.k); done.push(p.k); };
+        /* v 2 = 크게 볼 수 있는 사진. 그 전의 작은 사진은 점수가 80% 만 넘어도 바꾼다 */
+        q.onsuccess = () => { const o = q.result; if (o && (o.v ? o.s >= p.s : o.s * 0.8 > p.s)) return; st.put({ v: 2, s: p.s, src: p.src }, p.k); done.push(p.k); };
       });
       tx.oncomplete = () => ok(done); tx.onerror = tx.onabort = () => no(tx.error);
     });

@@ -70,26 +70,26 @@ export const ITEMS = {
    far: 멀리서만 보이는 동물 — animals.js 가 아니라 whale.js 가 다룬다 (나오는 시각·간격·사진 반지름만 여기서 읽는다) */
 /* ds: 도감에 적히는 설명 · hint: 아직 못 찍었을 때 도감에 보이는 힌트 */
 export const ANIMALS = {
-  duck:     { name: '흰뺨검둥오리 가족', bg: 'lake',  hours: [[6, 18]],           max: 1, every: [50, 120],  alert: 13,  flee: 8,   photo: 0.35,
-    ds: '어미가 지나간 길을 새끼들이 한 줄로 따라간다', hint: '낮에 호수 위를 떠다닌다' },
-  squirrel: { name: '다람쥐',           bg: 'lake',  hours: [[7, 18]],           max: 2, every: [25, 70],   alert: 7,   flee: 4,   photo: 0.16,
-    ds: '등에 줄무늬가 있고 꼬리가 복슬복슬하다', hint: '낮에 나무 사이를 바쁘게 오간다' },
-  hare:     { name: '산토끼',           bg: 'snow',  hours: [[5, 10], [16, 22]], max: 2, every: [35, 90],   alert: 14,  flee: 9,   photo: 0.2,
-    ds: '겨울털이 하얗고 귀 끝만 검다', hint: '아침과 저녁에 눈밭으로 나온다' },
-  fox:      { name: '여우',             bg: 'snow',  hours: [[5, 10], [16, 24]], max: 1, every: [70, 160],  alert: 18,  flee: 12,  photo: 0.35,
-    ds: '눈 밑의 소리를 듣고 높이 뛰어올라 덮친다', hint: '아침과 저녁에 눈밭을 돌아다닌다. 겁이 많다' },
-  crab:     { name: '달랑게',           bg: 'beach', hours: [[0, 24]],           max: 3, every: [20, 50],   alert: 4.5, flee: 2.5, photo: 0.09,
-    ds: '한쪽 집게가 더 크고 옆으로 달린다', hint: '물가 모래밭을 잘 살펴보자. 아주 작다' },
-  turtle:   { name: '바다거북',         bg: 'beach', hours: [[19, 29]],          max: 1, every: [120, 260], alert: 7,   flee: 4,   photo: 0.5,
-    ds: '모래를 파고 나면 다시 바다로 돌아간다', hint: '해가 진 뒤 바다에서 올라온다' },
-  whale:    { name: '혹등고래',         bg: 'beach', hours: [[6, 19]],           max: 1, every: [200, 420], alert: 0,   flee: 0,   photo: 5, far: true,
-    ds: '꼬리를 들며 잠수하고, 가끔 수면 위로 솟구친다', hint: '낮에 먼바다를 오래 바라보자' },
+  duck:     { name: '흰뺨검둥오리 가족', bg: 'lake',  hours: [[0, 24]], max: 1, every: [50, 120],  alert: 13,  flee: 8,   photo: 0.35,
+    ds: '어미가 지나간 길을 새끼들이 따라간다', hint: '호수 위를 여유롭게 바라보자' },
+  squirrel: { name: '다람쥐',           bg: 'lake',  hours: [[0, 24]], max: 2, every: [25, 70],   alert: 7,   flee: 4,   photo: 0.16,
+    ds: '등에 줄무늬가 있고 꼬리가 복슬복슬하다', hint: '나무 사이를 눈여겨보자' },
+  hare:     { name: '산토끼',           bg: 'snow',  hours: [[0, 24]], max: 2, every: [35, 90],   alert: 14,  flee: 9,   photo: 0.2,
+    ds: '동그란 몸으로 눈밭을 뛰어다닌다', hint: '하얀 눈밭에 움직임이 있는지 지켜보자' },
+  fox:      { name: '여우',             bg: 'snow',  hours: [[0, 24]], max: 1, every: [45, 110],  alert: 18,  flee: 12,  photo: 0.35,
+    ds: '가끔 먹이를 찾는지 눈 속으로 다이빙한다', hint: '돌아다니는 주황빛 털을 찾아보자' },
+  crab:     { name: '달랑게',           bg: 'beach', hours: [[0, 24]], max: 3, every: [20, 50],   alert: 4.5, flee: 2.5, photo: 0.09,
+    ds: '한쪽 집게가 더 크고 옆으로 달린다', hint: '모래사장을 조심히 살펴보자' },
+  turtle:   { name: '바다거북',         bg: 'beach', hours: [[0, 24]], max: 1, every: [120, 260], alert: 7,   flee: 4,   photo: 0.5,
+    ds: '모래를 파고 나면 다시 바다로 돌아간다', hint: '바다에서 올라온다. 해안가를 걸어보자' },
+  whale:    { name: '혹등고래',         bg: 'beach', hours: [[0, 24]], max: 1, every: [200, 420], alert: 0,   flee: 0,   photo: 5, far: true,
+    ds: '꼬리를 들며 잠수하고 가끔 수면 위로 솟구친다', hint: '바다를 오랫동안 바라보자' },
 };
 /* 동물 도감 (notebook.js): at = 탁자 가운데에서 노트 자리 [x, z] · y = 상호작용 높이 · pages = 페이지 순서
    카드 사진 (photo.js) — card: 크기(px) · quality: JPEG 품질 · room: 동물 크기의 몇 배 높이로 잘라 낼지
    minPx: 잘라 내는 최소 높이(px, 너무 확대해 흐려지지 않게) · full: 이보다 크게 잡히면 같은 크기로 친다 (1 = 프레임 높이를 꽉 채움) */
 export const ALBUM = { at: [-0.17, 0.15], y: 0.53,
-  card: [480, 320], quality: 0.82, room: 3, minPx: 240, full: 0.7,
+  card: [960, 640], quality: 0.84, room: 3, minPx: 320, full: 0.7,
   pages: [{ bg: 'beach', name: '해변' }, { bg: 'lake', name: '숲' }, { bg: 'snow', name: '설산' }] };
 /* calm: 가만히 있는 사람과의 거리를 이만큼만 친다 · calmAfter: 모두 이만큼(초) 가만히 있으면 동물이 다가온다
    spawnMin: 사람에게서 이만큼 떨어져 나타난다 · gone: 모두에게서 이만큼 멀어지면 사라진다 · minShot: 사진에 잡혀야 하는 크기
@@ -383,3 +383,7 @@ export const ROAD = {
    zoom: 최대 배율 · wheel: 휠 한 칸(deltaY 100)에 약 1.2배 · step: +/− 한 번에 곱하는 배율
    ease: 줌이 따라가는 빠르기 · scan: 프레임 안 동물을 살피는 간격(초) · cool: 연속 촬영 간격(초) */
 export const PHOTO = { zoom: 5, wheel: 0.0018, step: 1.25, ease: 9, scan: 0.15, cool: 0.45 };
+
+/* 던지기 (throw.js) — power: 던지는 힘(m/s) · fall: 떨어지는 정도(1 = 실제 중력) · bounce: 튕김 · spin: 회전(rad/s)
+   roll: 커피컵이 구르는 거리(m) · stay: 떨어진 뒤 남아 있는 시간(초) */
+export const THROW = { power: 13, fall: 0.6, bounce: 0.1, spin: 7, roll: 0.3, stay: 5 };

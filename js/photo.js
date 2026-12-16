@@ -175,13 +175,14 @@ export function photoShutter() {
     save(blob, name, hit.note(up)).finally(() => { P.shooting = false; });
   }, 'image/png');
 }
-/* 도감 카드 사진: 동물을 가운데 두고 기준 크기(c)의 ALBUM.room 배 높이로 잘라 줄인다. 프레임 밖으로는 나가지 않는다 */
+/* 도감 카드 사진: 동물을 가운데 두고 기준 크기(c)의 ALBUM.room 배 높이로 잘라 낸다. 프레임 밖으로는 나가지 않는다.
+   ALBUM.card 보다 크면 줄이고, 작으면 늘리지 않고 그대로 저장한다 */
 function cardShot(src, w, h, p) {
   const [CW, CH] = ALBUM.card, asp = CW / CH, max = Math.min(h, w / asp);
   const ch = clamp(p.c * h * ALBUM.room, Math.min(ALBUM.minPx, max), max), cw = ch * asp;
   const x = clamp(p.x * w - cw / 2, 0, Math.max(0, w - cw)), y = clamp(p.y * h - ch / 2, 0, Math.max(0, h - ch));
-  const c = document.createElement('canvas'); c.width = CW; c.height = CH;
-  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, x, y, cw, ch, 0, 0, CW, CH);
+  const k = Math.min(1, cw / CW), c = document.createElement('canvas'); c.width = Math.round(CW * k); c.height = Math.round(CH * k);
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, x, y, cw, ch, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', ALBUM.quality);
 }
 function caption(g, w, h) {
