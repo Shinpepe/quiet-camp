@@ -10,6 +10,7 @@ import { treeHit } from './treegrid.js';
 import { onLife } from './life.js';
 /* game.js 와 서로 부르지만 실행 중에만 쓰므로 순환이어도 괜찮다 */
 import { surfaceAt } from './game.js';
+import { animalNoise } from './animals.js';
 
 /* ══ 던지기: 손에 든 컵·잔·꼬치·담배·스파클라 ══
    조준·입력은 game.js, 여기서는 날아가기부터 사라지기까지.
@@ -150,26 +151,34 @@ export function spawnThrow(p, own = null) {
 
 /* ══ 부딪힘 ══ */
 const say = (type, p, arg) => sfxAt(type, p.x, p.y, p.z, arg);
+/* 근처 동물이 듣는 소리 크기. 담배·스파클라는 아주 가까울 때만 */
+const LOUD = { coffee: 1, whisky: 1, marsh: 0.8, smoke: 0.3, sparkler: 0.3 };
+const heard = (f, k = 1) => animalNoise(f.p.x, f.p.z, LOUD[f.k] * k);
 /* 남은 음료는 처음 부딪힐 때 쏟아진다 */
 function spill(f, y) { if (!f.wet) return; f.wet = false; scatter(f.p, 9, f.I.drop, 1.1, 1.6, 0.008, 0.7, y); f.ud.setAmount(0); }
 function smash(f, y) {
   const wet = f.wet; scatter(f.p, 12, 'glass', 1.3, 1.6, 0.012, THROW.stay, y + 0.006);
   if (wet) scatter(f.p, 8, 'whisky', 1.1, 1.4, 0.008, 0.7, y);
   say('glassBreak', f.p); if (wet) say('clink', f.p, 0.6);
+  heard(f, 2);
   return false;
 }
 function burn(f) {
   const W = ctx.W, c = _a.set(camp().fire[0], 0.4, camp().fire[1]);
   W.firePop = 1; W.fireBurst = true;
+  /* 확 타오르는 정도: 술이 남은 위스키 > 꼬치·담배·스파클라·빈 잔 > 남은 커피 (main.js 가 서서히 줄인다) */
+  W.fireFlare = Math.max(W.fireFlare || 0, !f.wet ? 0.5 : f.k === 'whisky' ? 1 : 0.2);
   for (let i = 0; i < 14; i++) W.embers.spawn(c, { x: 0, y: 2.4, z: 0 }, 0.3, 1.3, 1.3);
   if (f.k === 'whisky' && f.wet) for (let i = 0; i < 12; i++) W.fire.spawn(c, { x: 0, y: 2.2, z: 0 }, 0.35, 0.6, 0.5);
   say('marshFlame', c); return false;
 }
 function plunge(f) {
+  heard(f);
   _b.set(f.p.x, WATER_Y + 0.03, f.p.z); ripple(_b.x, _b.z);
   scatter(_b, 9, 'water', 0.8, 2.2, 0.012, 0.6, WATER_Y); say('plop', _b); say('splash', _b, 0.35); return false;
 }
 function thump(f) {
+  heard(f);
   const s = surfaceAt(f.p.x, f.p.z), soft = s === 'snow' || s === 'sand';
   if (f.k === 'smoke') say('marshOut', f.p);
   else { say('woodLand', f.p, { k: f.k === 'coffee' ? 0.6 : 0.3 }); if (soft) say('plant', f.p, s); }
@@ -242,7 +251,7 @@ function step(f, dt) {
     const into = -v.dot(_n), first = f.t - f.hitT > 0.15; f.hitT = f.t;
     if (!tent && f.k === 'whisky' && into > 2) return smash(f, floorAt(p.x, p.z, p.y - I.r));
     if (into > 0) v.addScaledVector(_n, into * (1 + THROW.bounce));
-    if (first) { v.multiplyScalar(0.5); f.sp *= 0.6; say(tent ? 'rodUp' : 'woodLand', p, tent ? undefined : { k: 0.5 }); spill(f, floorAt(p.x, p.z, p.y - I.r)); }
+    if (first) { v.multiplyScalar(0.5); f.sp *= 0.6; say(tent ? 'rodUp' : 'woodLand', p, tent ? undefined : { k: 0.5 }); heard(f, 0.7); spill(f, floorAt(p.x, p.z, p.y - I.r)); }
   }
   return true;
 }

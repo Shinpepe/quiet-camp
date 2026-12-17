@@ -319,7 +319,7 @@ export const rollLabel = () => nearBall() && S.men.length < SNOW.maxMen ? '눈�
 export function rollAct() {
   const nb = nearBall();
   if (nb && S.men.length < SNOW.maxMen) combine(nb);
-  else { dropBall(); if (nb) toast('눈사람은 세 개까지 만들 수 있다'); }
+  else { dropBall(); if (nb) toast(`눈사람은 ${SNOW.maxMen}개까지 만들 수 있다`); }
 }
 function dropBall() {
   const b = S.active; S.active = null; register(b); sfx('snowDrop', b.r); toast('눈덩이를 내려놓았다'); updateHUD();
@@ -327,7 +327,7 @@ function dropBall() {
 }
 function combine(body) {
   const head = S.active;
-  if (S.men.length >= SNOW.maxMen) { toast('눈사람은 세 개까지 만들 수 있다'); return; }
+  if (S.men.length >= SNOW.maxMen) { toast(`눈사람은 ${SNOW.maxMen}개까지 만들 수 있다`); return; }
   if (head.r < SNOW.min || body.r < SNOW.min) { toast('눈덩이가 너무 작다'); return; }
   unregister(body); S.active = null;
   const m = buildMan(body, head); S.men.push(m);
@@ -429,7 +429,7 @@ function regMan(m) {
 function smashMan(m, remote) {
   const W = ctx.W, c1 = new V3(), c2 = new V3();
   remove(W.trees, m.slot); remove(W.interact, m.it); remove(S.men, m);
-  m.body.mesh.getWorldPosition(c1); m.head.mesh.getWorldPosition(c2);
+  if (m.at) { c1.copy(m.at[0]); c2.copy(m.at[1]); } else { m.body.mesh.getWorldPosition(c1); m.head.mesh.getWorldPosition(c2); }
   S.fx.spawn(c1, m.rb); S.fx.spawn(c2, m.rh); addMound(m.x, m.z, m.rb * 1.15);
   if (m.head.mesh.parent === ctx.scene) { ctx.scene.remove(m.head.mesh); disposeGeo(m.head.mesh); }
   ctx.scene.remove(m.group); disposeGeo(m.group);
@@ -441,6 +441,37 @@ function smashMan(m, remote) {
 function manSound(m, type, arg) {
   if (m.anim && m.anim.quiet) return;
   if (m.remote) sfxAt(type, m.x, groundAt(m.x, m.z) + m.hH * 0.6, m.z, arg); else sfx(type, arg);
+}
+/* ── 합치기: 다 만들어진 눈사람의 조각 39개를 재질별로 한 덩어리씩(7개) 묶는다 — 그리는 횟수가 줄어 여러 개를 세워도 가볍다.
+   만드는 동안에는 장식이 하나씩 움직여야 하므로, 움직임이 끝난 뒤에 한 번만 한다 ── */
+const _m4 = new THREE.Matrix4(), _inv = new THREE.Matrix4();
+function mergeGeo(list) {
+  const out = new THREE.BufferGeometry(), idx = []; let base = 0;
+  for (const g of list) {
+    const n = g.attributes.position.count;
+    if (g.index) for (const i of g.index.array) idx.push(base + i); else for (let i = 0; i < n; i++) idx.push(base + i);
+    base += n;
+  }
+  for (const k of ['position', 'normal', 'uv', 'color']) {
+    if (!list.every(g => g.attributes[k])) continue;
+    const size = list[0].attributes[k].itemSize, arr = new Float32Array(base * size); let o = 0;
+    for (const g of list) { arr.set(g.attributes[k].array, o); o += g.attributes[k].array.length; }
+    out.setAttribute(k, new THREE.BufferAttribute(arr, size));
+  }
+  out.setIndex(idx); return out;
+}
+function weld(m) {
+  const g = m.group, by = new Map();
+  g.updateMatrixWorld(true); _inv.copy(g.matrixWorld).invert();
+  /* 부술 때 눈가루가 나올 자리를 적어 둔다 (합치고 나면 몸통·머리가 따로 없다) */
+  m.at = [m.body.mesh.getWorldPosition(new V3()), m.head.mesh.getWorldPosition(new V3())];
+  g.traverse(c => {
+    if (!c.isMesh) return;
+    const geo = c.geometry.clone().applyMatrix4(_m4.multiplyMatrices(_inv, c.matrixWorld));
+    if (by.has(c.material)) by.get(c.material).push(geo); else by.set(c.material, [geo]);
+  });
+  disposeGeo(g); g.clear();
+  by.forEach((list, mat) => { const o = new THREE.Mesh(mergeGeo(list), mat); o.castShadow = o.receiveShadow = true; g.add(o); });
 }
 function updateMen(dt) {
   for (const m of S.men) {
@@ -455,7 +486,7 @@ function updateMen(dt) {
       if (q > 0 && !dc.popped) { dc.popped = true; if (dc.sound) manSound(m, 'snowPop'); }
       dc.m.scale.copy(dc.m.userData.s0).multiplyScalar(q <= 0 ? 1e-4 : backOut(q));
     }
-    if (a.t > 1.6) { a.decor.forEach(dc => dc.m.scale.copy(dc.m.userData.s0)); m.anim = null; regMan(m); }
+    if (a.t > 1.6) { a.decor.forEach(dc => dc.m.scale.copy(dc.m.userData.s0)); m.anim = null; weld(m); regMan(m); }
   }
 }
 

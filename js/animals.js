@@ -33,6 +33,8 @@ import { whaleInView, whaleNet, whaleRecv } from './whale.js';
 const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t;
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const turnTo = (a, b, max) => a + clamp(wrapPI(b - a), -max, max);
+/* 던진 물건이 떨어지는 소리 (throw.js): flee m 안이면 달아나고 look m 안이면 멈춰 쳐다본다. 소리 크기(loud)를 곱한다 */
+const NOISE = { flee: 4, look: 8 };
 /* 멀리서만 보이는 동물(far — 고래)은 whale.js 가 다룬다 */
 const KEYS = Object.keys(ANIMALS).filter(k => !ANIMALS[k].far), ST = ['roam', 'rest', 'alert', 'flee', 'leave', 'act', 'in'];
 const hT = (x, z) => terrainH(x, z, ctx.W.cfg);
@@ -755,7 +757,7 @@ function toLeave(a, P) {
 function toFlee(a, th) {
   const t = a.noWay > 0 ? null : away(a, th, a.S.fleeDist);
   if (!t) { if (!(a.noWay > 0)) a.noWay = 0.5; if (a.st !== 'alert') set(a, 'alert'); return; }
-  a.tx = t[0]; a.tz = t[1]; a.flick = 1; set(a, 'flee');
+  a.tx = t[0]; a.tz = t[1]; a.flick = 1; a.lookT = 0; set(a, 'flee');
 }
 /* 새 목표: 모두 오래 가만히 있으면 그 사람 근처(경계 거리 바로 바깥)로,
    visit 이 있는 종은 가끔(처음 나왔을 때는 반드시) 사람의 경계 거리 바깥 둘레로, 아니면 종마다 고르는 곳 */
@@ -802,12 +804,16 @@ function think(a, dt, P) {
       a.spd = 0; if (S.actStep) S.actStep(a, dt);
       if (a.t > a.dur) { if (S.actEnd === 'gone') a.dead = true; else if (a.life < 0) toLeave(a, P); else newRoam(a, P); }
       break;
-    case 'alert':
+    case 'alert': {
       a.spd = 0;
-      if (th) a.head = turnTo(a.head, Math.atan2(th.x - a.x, th.z - a.z), 2.5 * dt);
+      /* 소리가 났으면 잠시 그쪽을, 아니면 사람을 바라본다 */
+      const L = a.lookT > 0 ? a.look : th;
+      if (L) a.head = turnTo(a.head, Math.atan2(L.x - a.x, L.z - a.z), 2.5 * dt);
+      if (a.lookT > 0) { a.lookT -= dt; break; }
       if (!th || eff > C.alert * 1.15) { set(a, 'rest'); a.dur = rnd(1, 3); }
       else if (a.t > 6 && th.still) { a.trust = Math.min(1, a.trust + 0.5); set(a, 'rest'); a.dur = rnd(2, 4); }
       break;
+    }
     case 'flee': {
       const r = stepTo(a, a.tx, a.tz, S.run, dt, S.zig ? 0.8 * Math.sin(a.t * 6 + a.id) : 0);
       if (r === 'blocked' && a.t <= 8) {
@@ -848,7 +854,7 @@ function turtleThink(a, dt, P) {
   if (a.st === 'in' || a.st === 'act' || a.st === 'alert') {
     if (th && eff < C.flee) { toSea(a, true); return; }
     if (th && eff < C.alert) { if (a.st !== 'alert') { a.resume = a.st; set(a, 'alert'); } a.spd = 0; return; }
-    if (a.st === 'alert') { set(a, a.resume || 'in'); a.dur = rnd(10, 16); }
+    if (a.st === 'alert') { if (a.lookT > 0) { a.lookT -= dt; a.spd = 0; return; } set(a, a.resume || 'in'); a.dur = rnd(10, 16); }
   }
   if (a.st === 'in') { if (stepTo(a, a.tx, a.tz, sp, dt) === true) { set(a, 'act'); a.dur = rnd(14, 22); } }
   else if (a.st === 'act') { a.spd = 0; if (a.t > a.dur) toSea(a); }
@@ -997,7 +1003,35 @@ export function updateAnimals(dt) {
   }
   if (A.list.some(a => a.dead)) A.list = A.list.filter(a => { if (a.dead) drop(a); return !a.dead; });
 }
-
+/* ── 던진 물건이 떨어지는 소리 (throw.js) ── 방장·1인만 판단하고, 친구는 받은 상태로 따라온다 */
+/* 달아날 기준점: 소리와 사람 양쪽에서 멀어지게. 둘 사이에 끼었으면 옆으로 빠진다 */
+function scareFrom(a, x, z, P) {
+  const p = nearest(a, P), d = Math.hypot(a.x - x, a.z - z) || 1e-3;
+  let ux = (a.x - x) / d, uz = (a.z - z) / d;
+  if (p) {
+    const q = Math.hypot(a.x - p.x, a.z - p.z) || 1e-3;
+    if (q < 15) {
+      const px = (a.x - p.x) / q, pz = (a.z - p.z) / q; ux += px; uz += pz;
+      if (Math.hypot(ux, uz) < 0.6) { const s = Math.random() < 0.5 ? -1 : 1; ux = -pz * s; uz = px * s; }
+    }
+  }
+  const L = Math.hypot(ux, uz) || 1, r = Math.max(1, d);
+  return { x: a.x - ux / L * r, z: a.z - uz / L * r };
+}
+export function animalNoise(x, z, loud = 1) {
+  if (!A.on || !ctx.running || session.mode === 'guest' || !A.list.length) return;
+  const P = people(0);
+  for (const a of A.list) {
+    const d = Math.hypot(a.x - x, a.z - z), turtle = a.key === 'turtle';
+    if (a.dead || d > NOISE.look * loud || a.st === 'flee' || (a.st === 'act' && a.S.actLock)) continue;
+    if (d > NOISE.flee * loud && a.st === 'leave') continue;
+    a.look = { x, z }; a.lookT = rnd(1.8, 3); a.flick = 1;
+    if (d < NOISE.flee * loud) {
+      if (turtle) { if (a.st === 'leave') a.hurry = true; else toSea(a, true); }
+      else { a.noWay = 0; toFlee(a, scareFrom(a, x, z, P)); }
+    } else if (a.st !== 'alert') { if (turtle) a.resume = a.st; set(a, 'alert'); }
+  }
+}
 /* ── 사진 (photo.js photoShutter, 찍는 카메라 그대로 — 3인칭이면 뒤로 뺀 카메라) ──
    화면 안 · 충분히 크게 · 나무 줄기에 가리지 않은 종을 남기고, 소식에 덧붙일 글을 돌려준다 (없으면 '') */
 const _v = new THREE.Vector3();

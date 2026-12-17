@@ -305,14 +305,17 @@ function frame(dt, draw) {
   W.fireK = (W.fireK || 0) + ((W.fireLit ? 1 : 0) - (W.fireK || 0)) * Math.min(1, dt * 2.5);
   if (W.fireLight) W.fireLight.shadow.autoUpdate = W.fireK > 0.01;
   W.firePop *= Math.exp(-dt * 10);
-  if (W.flames) W.flames.forEach((f, i) => { f.material.uniforms.uK.value = W.fireK; f.visible = W.fireK > 0.02; f.scale.y = W.fireK * (0.85 + 0.2 * Math.sin(T * 8.5 + i * 1.3) + 0.1 * Math.sin(T * 21 + i) + 0.25 * W.firePop); f.scale.x = 0.9 + 0.1 * Math.sin(T * 6.7 + i * 2); });
+  /* 무언가를 불에 던져 넣으면 1~2초 크게 타오른다 (throw.js burn) */
+  W.fireFlare = (W.fireFlare || 0) * Math.exp(-dt * 1.8);
+  if (W.flames) W.flames.forEach((f, i) => { f.material.uniforms.uK.value = W.fireK; f.visible = W.fireK > 0.02; f.scale.y = W.fireK * (0.85 + 0.2 * Math.sin(T * 8.5 + i * 1.3) + 0.1 * Math.sin(T * 21 + i) + 0.25 * W.firePop + 0.7 * W.fireFlare); f.scale.x = 0.9 + 0.1 * Math.sin(T * 6.7 + i * 2) + 0.2 * W.fireFlare; });
   if (W.logGlow) W.logGlow.forEach((s, i) => { s.material.opacity = Math.min(1, W.fireK * (0.55 + 0.45 * Math.sin(T * 13 + i * 1.9) + 0.3 * W.firePop)); });
   if (W.fireLight) {
     { const f = camp().fire; firePos.set(f[0], 0.25, f[1]); }
     W.fireBase += ((W.fireLit ? W.tm.fireI : 0) - W.fireBase) * Math.min(1, dt * 4);
-    W.fireLight.intensity = W.fireBase * (0.88 + 0.07 * Math.sin(T * 17) + 0.05 * Math.sin(T * 41) + 0.45 * W.firePop);
+    W.fireLight.intensity = W.fireBase * (0.88 + 0.07 * Math.sin(T * 17) + 0.05 * Math.sin(T * 41) + 0.45 * W.firePop + 0.8 * W.fireFlare);
     W.emberCore.material.color.lerp(_c.setHex(W.fireLit ? 0xff6a1a : 0x2a1c14), Math.min(1, dt * 3));
     if (W.fireLit) {
+      if (Math.random() < W.fireFlare) W.fire.spawn(firePos, { x: 0, y: 2.0, z: 0 }, 0.32, 0.55, 0.35);
       if (Math.random() < 0.45) W.fire.spawn(firePos, { x: 0, y: 1.3, z: 0 }, 0.3, 0.45, 0.3);
       if (Math.random() < 0.3) W.fireCore.spawn(firePos, { x: 0, y: 1.4, z: 0 }, 0.12, 0.35, 0.2);
       if (Math.random() < 0.14) W.embers.spawn(firePos, { x: 0, y: 1.8, z: 0 }, 0.3, 1.6, 0.6);
